@@ -55,7 +55,9 @@ export function SignInPage() {
       setServerError(
         error.message === 'Invalid login credentials'
           ? 'Incorrect email or password.'
-          : error.message,
+          : error.code === 'user_banned'
+            ? 'This account has been archived. Ask your church admin to restore it.'
+            : error.message,
       )
       return
     }
