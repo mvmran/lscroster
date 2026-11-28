@@ -34,6 +34,27 @@ export type Database = {
   }
   public: {
     Tables: {
+      archived_login_bans: {
+        Row: {
+          auth_user_id: string
+          created_at: string
+          prior_banned_until: string | null
+          updated_at: string
+        }
+        Insert: {
+          auth_user_id: string
+          created_at?: string
+          prior_banned_until?: string | null
+          updated_at?: string
+        }
+        Update: {
+          auth_user_id?: string
+          created_at?: string
+          prior_banned_until?: string | null
+          updated_at?: string
+        }
+        Relationships: []
+      }
       audit_log: {
         Row: {
           action: string
@@ -2258,6 +2279,8 @@ export type Database = {
         }
         Returns: undefined
       }
+      ban_archived_login: { Args: { p_user: string }; Returns: undefined }
+      ban_archived_logins: { Args: never; Returns: undefined }
       can_manage_team: { Args: { target_team_id: string }; Returns: boolean }
       can_schedule_team: { Args: { target_team_id: string }; Returns: boolean }
       can_see_all_plans: { Args: never; Returns: boolean }

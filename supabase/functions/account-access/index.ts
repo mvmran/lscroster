@@ -163,8 +163,15 @@ Deno.serve(async (req) => {
       console.error('reactivate failed:', error)
       return jsonResponse({ error: 'Failed to reactivate' }, 500)
     }
+    // A ban set apart from archiving comes back on restore (the people trigger,
+    // 20261128011313), and signing in still fails: don't say access is back.
     if (person.auth_user_id) {
-      notice = accessReinstatedEmail({ churchName, recipientName: person.first_name })
+      const { data: login } = await admin.auth.admin.getUserById(person.auth_user_id)
+      const bannedUntil = (login?.user as { banned_until?: string } | undefined)
+        ?.banned_until
+      if (!bannedUntil || new Date(bannedUntil) <= new Date()) {
+        notice = accessReinstatedEmail({ churchName, recipientName: person.first_name })
+      }
     }
   } else {
     // clear-email: the person had a login tied to an email that is being removed.
