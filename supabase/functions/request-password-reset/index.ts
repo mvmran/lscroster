@@ -44,6 +44,19 @@ Deno.serve(async (req) => {
     return jsonResponse({ ok: true })
   }
 
+  // An archived person's login is banned, so the link couldn't work: send
+  // nothing. A failed read sends nothing too, rather than guess.
+  const { data: person, error: personError } = await admin
+    .from('people')
+    .select('status')
+    .eq('auth_user_id', linkData.user.id)
+    .maybeSingle()
+  if (personError || person?.status !== 'active') {
+    if (personError) console.error('password reset: person lookup failed', personError)
+    else console.log('password reset requested for an archived or unlinked login')
+    return jsonResponse({ ok: true })
+  }
+
   const { data: church } = await admin
     .from('church_settings')
     .select('name, email_from_name')

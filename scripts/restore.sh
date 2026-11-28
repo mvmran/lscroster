@@ -93,6 +93,11 @@ else
   # One transaction: it all goes in, or nothing does. data.sql starts with
   # session_replication_role = replica, so row triggers and foreign keys wait.
   psql_ --single-transaction <"$WORK/restore.sql" >/dev/null
+  # Archives from before 20261128005804 ban archived logins with 'infinity',
+  # which the auth server can't read (sign-in fails with a 500). The migration
+  # fixed the rows it found; these came in after it.
+  psql_ -c "update auth.users set banned_until = '9999-12-31 00:00:00+00'
+    where banned_until = 'infinity'" >/dev/null
   log "records and logins restored"
 fi
 

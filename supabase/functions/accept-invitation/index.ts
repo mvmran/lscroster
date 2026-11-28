@@ -42,7 +42,7 @@ Deno.serve(async (req) => {
   const { data: invitation } = await admin
     .from('invitations')
     .select(
-      'id, email, expires_at, accepted_at, person:people(id, first_name, last_name, email, auth_user_id, managed_by_person_id)',
+      'id, email, expires_at, accepted_at, person:people(id, first_name, last_name, email, auth_user_id, status, managed_by_person_id)',
     )
     .eq('token_hash', tokenHash)
     .maybeSingle()
@@ -53,6 +53,7 @@ Deno.serve(async (req) => {
     last_name: string
     email: string | null
     auth_user_id: string | null
+    status: string
     managed_by_person_id: string | null
   } | null
 
@@ -65,6 +66,14 @@ Deno.serve(async (req) => {
   if (invitation.accepted_at || person.auth_user_id) {
     return jsonResponse(
       { error: 'This invitation has already been used. Try signing in instead.' },
+      410,
+    )
+  }
+  // Archived after the invitation went out: no login for them (the status
+  // trigger would ban one anyway, but don't make it).
+  if (person.status !== 'active') {
+    return jsonResponse(
+      { error: 'This invitation is no longer valid. Contact your administrator.' },
       410,
     )
   }
