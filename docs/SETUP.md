@@ -165,7 +165,7 @@ npx supabase secrets set RESEND_API_KEY=re_xxx EMAIL_FROM=onboarding@resend.dev 
 | Secret | What it does |
 | --- | --- |
 | `RESEND_API_KEY` | authenticates with Resend |
-| `EMAIL_FROM` | the address your emails come from |
+| `EMAIL_FROM` | the address your emails come from — bare, no display name |
 | `APP_URL` | how emails build their links — must have no trailing slash |
 | `CRON_SECRET` | proves an incoming job request came from your own scheduler |
 
@@ -333,9 +333,13 @@ Resend's test sender only reaches your own address, so do this before inviting
 anyone.
 
 1. In Resend: **Domains → Add Domain**, enter your church's domain.
-2. Resend shows a set of DNS records — typically an MX and TXT pair for the
-   return path, plus a DKIM TXT record. Add them at whoever hosts your DNS
-   (Cloudflare, GoDaddy, your registrar).
+2. Resend shows a set of DNS records. Add **every one it lists**, exactly as
+   shown, at whoever hosts your DNS (Cloudflare, GoDaddy, your registrar). Don't
+   copy them from another guide or an older domain: the set depends on how
+   Resend sends for your account. Its newer Forge infrastructure, for example,
+   uses CNAME and MX records pointing at `forge.rmta.net` where the older setup
+   used Amazon SES ones. A record named `@` means the domain itself; if your
+   DNS host won't accept `@`, leave the name blank (or enter the bare domain).
 3. Wait for Resend to show **Verified** (usually minutes; DNS can take hours).
 4. Add a DMARC record — a TXT record at `_dmarc.yourchurch.org` with the value
    `v=DMARC1; p=none;` — which meaningfully improves delivery to Gmail and
@@ -357,6 +361,10 @@ anyone.
 npx supabase secrets set EMAIL_FROM=roster@yourchurch.org APP_URL=https://roster.yourchurch.org
 ```
 
+Give the bare address only. The app adds your church's name in front of it, so
+`EMAIL_FROM="Our Church <roster@yourchurch.org>"` doubles it up and Resend
+refuses every send ("Invalid `from` field").
+
 Secrets take effect on the next function call; no redeploy needed. Changing
 the sender later is this same command on its own — existing emails already
 delivered are unaffected, and nothing in the database records the address.
@@ -364,6 +372,14 @@ delivered are unaffected, and nothing in the database records the address.
 Send yourself a test: invite a second person (use another address you own) from
 **People → Add person → Invite**, and check **Settings → Email delivery**, which
 logs every send attempt with its result.
+
+A domain registered only days ago can land in spam even when the email's
+headers show SPF, DKIM and DMARC all passing. Some spam filters distrust brand-new
+domains for their first few days, and that wears off on its own. If you can, register
+the domain a week before you need it, or keep sending from an older domain
+until then and switch `EMAIL_FROM` afterwards. Ask testers not to mark the
+email "Not spam" just to make it look fixed: that mostly changes their own
+inbox, not everyone else's.
 
 ---
 
