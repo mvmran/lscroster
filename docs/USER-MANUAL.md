@@ -34,7 +34,7 @@
 Worship &amp; service planning for your church — plan services, schedule teams,
 and respond to requests from your phone.
 
-**Version 1.1.0**  ·  October 2026
+**Version 1.1.1**  ·  December 2026
 
 _Your Church Name_
 
@@ -50,7 +50,7 @@ _Your Church Name_
 This manual is for everyone who uses LSCroster at your church: the members who
 are rostered to serve, the coordinators who plan services and build rosters, and
 the administrators who look after the whole system. It describes LSCroster
-version 1.1.0. The app is updated from time to time, so a button or a label on
+version 1.1.1. The app is updated from time to time, so a button or a label on
 your screen may differ a little from what is written here.
 
 LSCroster is open-source software, and every church runs its **own private
@@ -578,7 +578,8 @@ A person's status is one of:
 - **Pending** — in the directory, but with no sign-in yet: not invited, the
   invitation not yet accepted, or a managing member who hasn't confirmed yet
   (§5.6). Pending people can still be rostered.
-- **Inactive** — archived (§5.6): hidden from the directory and can't sign in.
+- **Inactive** — archived (§5.6): hidden from the directory and can't sign in
+  (they see "Cannot log in at this time. Contact administrator.").
 
 > **Note** — Email, phone and birthday are private. You see them for yourself,
 > for people you manage (§5.6) and for members of teams you schedule; admins and
@@ -2161,9 +2162,9 @@ only for teams where the member has the right team access, below.
 
 | Field | Value |
 | --- | --- |
-| Manual version | v1.1 |
-| Describes app version | 1.1.0 |
-| Last updated | 2026-10-30 |
+| Manual version | v1.1.1 |
+| Describes app version | 1.1.1 |
+| Last updated | 2026-12-27 |
 | Maintainer | _name / role_ |
 
 ## F. Updating this manual
