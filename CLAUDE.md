@@ -45,6 +45,8 @@ Church-specific configuration (name, logo, timezone, email sender) lives in a si
 /supabase
   seed.sql        # LOCAL-ONLY reset bootstrap (grants repair; loads no data)
   /seeds          # demo-data.sql / demo-wipe.sql (evaluation data, ids start 0de00)
+  /demo-site      # public demo's lockdown + nightly reset (docs/DEMO-SITE.md);
+                  # never run on a church's instance
   /migrations     # ALL schema changes live here (timestamped SQL)
   /functions      # one directory per Edge Function (run `ls supabase/functions`);
                   # _shared/ holds the cross-function helpers and email templates

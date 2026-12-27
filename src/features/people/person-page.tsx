@@ -15,6 +15,7 @@ import { useNavigate, useParams } from 'react-router-dom'
 import { toast } from 'sonner'
 import { FullPageError } from '@/components/full-page-error'
 import { FullPageLoader } from '@/components/full-page-loader'
+import { demoLogin } from '@/lib/demo'
 import { STATUS_OUTLINE } from '@/lib/status'
 import {
   AlertDialog,
@@ -463,7 +464,7 @@ export function PersonPage() {
 
       {/* Your own password (issue #138) — only ever on your own profile, and
           only once you have an account to change the password of. */}
-      {isSelf && p.auth_user_id && <ChangePasswordCard />}
+      {isSelf && p.auth_user_id && !demoLogin && <ChangePasswordCard />}
 
       {/* Account & access — admin only */}
       {isAdmin && (

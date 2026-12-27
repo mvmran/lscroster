@@ -7,9 +7,14 @@ const envSchema = z.object({
   VITE_SUPABASE_ANON_KEY: z.string().min(1, {
     error: 'VITE_SUPABASE_ANON_KEY is required (see .env.example)',
   }),
+  // Public demo site only (src/lib/demo.ts); unset everywhere else.
+  VITE_DEMO_EMAIL: z.string().optional(),
+  VITE_DEMO_PASSWORD: z.string().optional(),
 })
 
 export const env = envSchema.parse({
   VITE_SUPABASE_URL: import.meta.env.VITE_SUPABASE_URL,
   VITE_SUPABASE_ANON_KEY: import.meta.env.VITE_SUPABASE_ANON_KEY,
+  VITE_DEMO_EMAIL: import.meta.env.VITE_DEMO_EMAIL,
+  VITE_DEMO_PASSWORD: import.meta.env.VITE_DEMO_PASSWORD,
 })

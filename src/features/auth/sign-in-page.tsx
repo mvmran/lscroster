@@ -19,6 +19,7 @@ import { Label } from '@/components/ui/label'
 import { useAuth } from '@/features/auth/use-auth'
 import { ChurchLogo } from '@/features/settings/church-logo'
 import { useChurchSettings } from '@/features/settings/use-church-settings'
+import { demoLogin } from '@/lib/demo'
 import { supabase } from '@/lib/supabase'
 
 const signInSchema = z.object({
@@ -37,7 +38,7 @@ export function SignInPage() {
 
   const form = useForm<SignInValues>({
     resolver: zodResolver(signInSchema),
-    defaultValues: { email: '', password: '' },
+    defaultValues: demoLogin ?? { email: '', password: '' },
   })
 
   if (loading || settings.isPending) return <FullPageLoader />
@@ -80,58 +81,83 @@ export function SignInPage() {
           <CardTitle className="text-xl">
             {settings.data?.name ?? 'LSCroster'}
           </CardTitle>
-          <CardDescription>Sign in to your account</CardDescription>
+          <CardDescription>
+            {demoLogin ? 'LSCroster demo' : 'Sign in to your account'}
+          </CardDescription>
         </CardHeader>
         <CardContent>
-          <form
-            onSubmit={form.handleSubmit(onSubmit)}
-            className="flex flex-col gap-4"
-            noValidate
-          >
-            <div className="flex flex-col gap-2">
-              <Label htmlFor="email">Email</Label>
-              <Input
-                id="email"
-                type="email"
-                autoComplete="email"
-                placeholder="you@example.com"
-                {...form.register('email')}
-              />
-              {errors.email && (
-                <p className="text-destructive text-sm">
-                  {errors.email.message}
-                </p>
+          {demoLogin ? (
+            <div className="flex flex-col gap-4">
+              <p className="text-muted-foreground text-sm">
+                Look around as Ava, who coordinates a made-up church: plan a
+                service, roster the teams, open the songs. It&apos;s shared with
+                other visitors and resets overnight, so please don&apos;t enter
+                real people&apos;s details.
+              </p>
+              {serverError && (
+                <p className="text-destructive text-sm">{serverError}</p>
               )}
+              <Button
+                size="lg"
+                className="w-full"
+                disabled={isSubmitting}
+                onClick={form.handleSubmit(onSubmit)}
+              >
+                {isSubmitting && <Loader2 className="size-4 animate-spin" />}
+                Open the demo
+              </Button>
             </div>
-            <div className="flex flex-col gap-2">
-              <div className="flex items-center justify-between">
-                <Label htmlFor="password">Password</Label>
-                <Link
-                  to="/forgot-password"
-                  className="text-muted-foreground hover:text-foreground text-sm"
-                >
-                  Forgot password?
-                </Link>
+          ) : (
+            <form
+              onSubmit={form.handleSubmit(onSubmit)}
+              className="flex flex-col gap-4"
+              noValidate
+            >
+              <div className="flex flex-col gap-2">
+                <Label htmlFor="email">Email</Label>
+                <Input
+                  id="email"
+                  type="email"
+                  autoComplete="email"
+                  placeholder="you@example.com"
+                  {...form.register('email')}
+                />
+                {errors.email && (
+                  <p className="text-destructive text-sm">
+                    {errors.email.message}
+                  </p>
+                )}
               </div>
-              <PasswordInput
-                id="password"
-                autoComplete="current-password"
-                {...form.register('password')}
-              />
-              {errors.password && (
-                <p className="text-destructive text-sm">
-                  {errors.password.message}
-                </p>
+              <div className="flex flex-col gap-2">
+                <div className="flex items-center justify-between">
+                  <Label htmlFor="password">Password</Label>
+                  <Link
+                    to="/forgot-password"
+                    className="text-muted-foreground hover:text-foreground text-sm"
+                  >
+                    Forgot password?
+                  </Link>
+                </div>
+                <PasswordInput
+                  id="password"
+                  autoComplete="current-password"
+                  {...form.register('password')}
+                />
+                {errors.password && (
+                  <p className="text-destructive text-sm">
+                    {errors.password.message}
+                  </p>
+                )}
+              </div>
+              {serverError && (
+                <p className="text-destructive text-sm">{serverError}</p>
               )}
-            </div>
-            {serverError && (
-              <p className="text-destructive text-sm">{serverError}</p>
-            )}
-            <Button type="submit" disabled={isSubmitting} className="w-full">
-              {isSubmitting && <Loader2 className="size-4 animate-spin" />}
-              Sign in
-            </Button>
-          </form>
+              <Button type="submit" disabled={isSubmitting} className="w-full">
+                {isSubmitting && <Loader2 className="size-4 animate-spin" />}
+                Sign in
+              </Button>
+            </form>
+          )}
         </CardContent>
       </Card>
     </div>

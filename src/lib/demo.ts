@@ -1,0 +1,11 @@
+import { env } from '@/lib/env'
+
+/**
+ * The shared login of a public demo site (docs/DEMO-SITE.md), or null on every
+ * real church's instance. Both values end up in the bundle, so they must only
+ * ever name a throwaway account on a project that holds no real people.
+ */
+export const demoLogin =
+  env.VITE_DEMO_EMAIL && env.VITE_DEMO_PASSWORD
+    ? { email: env.VITE_DEMO_EMAIL, password: env.VITE_DEMO_PASSWORD }
+    : null

@@ -1,6 +1,7 @@
 import { useLayoutEffect, useState } from 'react'
 import { CalendarCheck, CalendarDays, Church, CircleUser, House, LogOut, Menu, Music, Settings, Users, UsersRound } from 'lucide-react'
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
+import { DemoBanner } from '@/components/demo-banner'
 import { ModeToggle } from '@/components/mode-toggle'
 import { Avatar, AvatarFallback } from '@/components/ui/avatar'
 import { Button } from '@/components/ui/button'
@@ -23,6 +24,7 @@ import { useAuth } from '@/features/auth/use-auth'
 import { useCurrentPerson } from '@/features/auth/use-current-person'
 import { ChurchLogo } from '@/features/settings/church-logo'
 import { useChurchSettings } from '@/features/settings/use-church-settings'
+import { demoLogin } from '@/lib/demo'
 import { supabase } from '@/lib/supabase'
 import { cn } from '@/lib/utils'
 
@@ -96,7 +98,9 @@ function UserMenu() {
     : email.slice(0, 2).toUpperCase()
 
   async function signOut() {
-    await supabase.auth.signOut()
+    // Demo visitors share one login: the default (global) scope would sign out
+    // all of them.
+    await supabase.auth.signOut(demoLogin ? { scope: 'local' } : undefined)
     navigate('/signin', { replace: true })
   }
 
@@ -213,6 +217,7 @@ export function AppLayout() {
           <UserMenu />
         </header>
 
+        <DemoBanner />
         <main
           className={cn(
             'mx-auto w-full flex-1 p-4 md:p-6',

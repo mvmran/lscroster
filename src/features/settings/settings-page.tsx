@@ -40,6 +40,7 @@ import {
   BRAND_PRESETS,
   presetName,
 } from '@/lib/brand'
+import { demoLogin } from '@/lib/demo'
 import { invokeFunction } from '@/lib/functions'
 import { cn } from '@/lib/utils'
 
@@ -440,7 +441,7 @@ export function SettingsPage() {
       {isAdmin && <DeleteSafetyCard />}
       {isAdmin && <CommunicationsSetupCard />}
       {isAdmin && <ProjectionApiCard />}
-      {canSendEmail && <TestEmailCard isAdmin={isAdmin} />}
+      {canSendEmail && !demoLogin && <TestEmailCard isAdmin={isAdmin} />}
       {isAdmin && <AuditLogCard />}
       <AppVersion />
     </div>

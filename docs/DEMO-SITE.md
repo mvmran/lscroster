@@ -1,0 +1,54 @@
+# The public demo site
+
+For the maintainer. A church setting up its own copy doesn't need any of this;
+to click around with sample data, use Step 11 of [SETUP.md](SETUP.md).
+
+The demo is an ordinary LSCroster instance on its **own** Supabase project and
+its own Vercel project, with three differences:
+
+- **One-tap sign-in.** `VITE_DEMO_EMAIL` and `VITE_DEMO_PASSWORD` replace the
+  sign-in form with an "Open the demo" button and show a banner on every page.
+  Both are readable in the bundle, so never set them on a real church's copy.
+- **Lockdown.** Visitors share one coordinator login. A trigger stops anyone
+  changing its email or password, and storage takes no uploads.
+- **Nightly reset.** At 17:00 UTC (3am or 4am in Sydney) `demo.reset()` empties
+  every table and loads `supabase/seeds/demo-data.sql` again.
+
+Email is off because `RESEND_API_KEY` is never set, and the AI buttons are
+hidden because `GEMINI_API_KEY` isn't either. Leave both that way: anyone on the
+internet can press those buttons.
+
+## Setting it up
+
+Run these from a separate clone, linked to the demo project, so the everyday
+checkout stays linked to the live one.
+
+1. Create the Supabase project, then `npx supabase link`, `npx supabase db push`
+   and `npx supabase functions deploy`, as in SETUP.md Steps 2–4. Skip the
+   secrets, the Vault values and the first-run wizard.
+2. Turn off "Allow new users to sign up" (SETUP.md Step 8).
+3. In **Authentication → Users**, add `demo@example.com` with a password used
+   nowhere else, and auto-confirm it.
+4. Load the lockdown, the reset and the data:
+
+   ```bash
+   node scripts/build-demo-site-sql.mjs > demo-site.sql
+   npx supabase db query --linked -f demo-site.sql
+   ```
+
+   It refuses to run on a database that already holds real people.
+5. Create a second Vercel project from the same repository, with
+   `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`, `VITE_DEMO_EMAIL` and
+   `VITE_DEMO_PASSWORD`.
+
+## Keeping it current
+
+Vercel redeploys the demo on every push to `main`, so a release with migrations
+or function changes needs `db push` and `functions deploy` on the demo project
+too, before the push. After changing the demo seed, repeat step 4.
+
+To reset it straight away:
+
+```bash
+npx supabase db query --linked "select demo.reset()"
+```
