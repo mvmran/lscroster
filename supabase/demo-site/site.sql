@@ -100,6 +100,63 @@ create policy "Demo visitors remove no notices"
   to anon, authenticated
   using (false);
 
+-- Links other visitors could click. Only these are allowed: the reset puts them
+-- on the songs' default arrangements, and the app copies a song's link onto a
+-- plan. Everything else a visitor types shows as plain text.
+create or replace function demo.song_links()
+returns table (song_id uuid, url text)
+language sql
+immutable
+set search_path = ''
+as $$
+  values
+    -- Amazing Grace
+    ('0de00005-0000-4000-8000-000000000001'::uuid,
+     'https://www.youtube.com/watch?v=o9IMdDzoaws'),
+    -- Be Thou My Vision
+    ('0de00005-0000-4000-8000-000000000002'::uuid,
+     'https://www.youtube.com/watch?v=ihJAJA4ibEs');
+$$;
+
+create or replace function demo.refuse_links()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_row jsonb := to_jsonb(new);
+begin
+  if exists (
+    select 1
+    from (
+      select v_row ->> 'reference_url' as url
+      union all
+      select jsonb_array_elements_text(
+        coalesce(nullif(v_row -> 'reference_urls', 'null'::jsonb), '[]'::jsonb))
+    ) l
+    where l.url is not null
+      and l.url not in (select s.url from demo.song_links() s)
+  ) then
+    raise exception 'Links are turned off on the demo.';
+  end if;
+  return new;
+end;
+$$;
+
+do $links$
+declare
+  t text;
+begin
+  foreach t in array array['song_arrangements', 'plan_items', 'plan_template_items']
+  loop
+    execute format('drop trigger if exists demo_refuse_links on public.%I', t);
+    execute format(
+      'create trigger demo_refuse_links before insert or update on public.%I '
+      'for each row execute function demo.refuse_links()', t);
+  end loop;
+end $links$;
+
 -- Limits, so visitors can't fill the free tier between resets. Triggers, because
 -- the API is as open to a visitor as the app is. They are security definer: a
 -- count under the visitor's own RLS would miss rows. demo.reset() skips them,
@@ -220,6 +277,12 @@ begin
   update public.people
   set auth_user_id = v_login, email = 'demo@example.com'
   where id = '0de00001-0000-4000-8000-000000000001';
+
+  update public.song_arrangements a
+  set reference_urls = array[l.url]
+  from demo.song_links() l
+  join public.song_arrangement_songs sas on sas.song_id = l.song_id
+  where a.id = sas.arrangement_id and a.is_default;
 
   -- The user manual, if its PDF has been uploaded (docs/DEMO-SITE.md). Files
   -- aren't touched by the reset, only the notice that points at this one.

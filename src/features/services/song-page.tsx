@@ -34,6 +34,7 @@ import {
 } from '@/components/ui/alert-dialog'
 import { Badge } from '@/components/ui/badge'
 import { ConfirmDialog } from '@/components/confirm-dialog'
+import { demoLogin } from '@/lib/demo'
 import { plural } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
 import {
@@ -601,12 +602,14 @@ function ArrangementForm({
         <p className="text-muted-foreground text-xs">
           The YouTube (or other) links this arrangement follows. Plans use the
           first unless they pick another, for their Listen link and set list.
+          {demoLogin && ' Adding links is turned off on the demo.'}
         </p>
-        {referenceUrls.map((url, i) => (
+        {(demoLogin ? cleanReferenceUrls : referenceUrls).map((url, i) => (
           <div key={i} className="flex items-center gap-2">
             <Input
               id={`arr-ref-${arrangement.id}-${i}`}
               type="url"
+              readOnly={!!demoLogin}
               value={url}
               onChange={(e) =>
                 setReferenceUrls((all) =>
@@ -618,7 +621,7 @@ function ArrangementForm({
               aria-invalid={url.trim() !== '' && playableUrl(url) === null}
             />
             <PlayRecordingButton url={url} />
-            {(referenceUrls.length > 1 || url !== '') && (
+            {!demoLogin && (referenceUrls.length > 1 || url !== '') && (
               <Button
                 variant="ghost"
                 size="icon"
@@ -641,7 +644,7 @@ function ArrangementForm({
             Enter a full link starting with http:// or https://
           </p>
         )}
-        {referenceUrls.length < MAX_REFERENCE_URLS && (
+        {!demoLogin && referenceUrls.length < MAX_REFERENCE_URLS && (
           <Button
             variant="outline"
             size="sm"
