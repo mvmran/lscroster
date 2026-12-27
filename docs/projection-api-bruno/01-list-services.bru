@@ -14,10 +14,6 @@ auth:bearer {
   token: {{apiKey}}
 }
 
-vars:pre-request {
-  baseUrl: https://zaoxceundoeefoacfiar.supabase.co/functions/v1/projection-api
-}
-
 script:post-response {
   // Convenience: remember the first plan's id so request 2 can run without
   // you copying it by hand — but only when planId is still empty, so a value

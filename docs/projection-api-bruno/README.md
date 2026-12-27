@@ -11,7 +11,8 @@ share and diff.
    `projection-api-bruno` folder.
 2. Top-right environment selector → choose **Production**.
 3. Generate an API key in LSCroster → **Settings → Projection API** (it's shown
-   only once). In Bruno, open the Production environment and paste it into the
+   only once). In Bruno, open the Production environment, set **`baseUrl`** to
+   your project (see Notes) and paste the key into the
    **`apiKey`** secret variable.
 4. Send **1 · List published services**. If `planId` is empty, it stashes the
    first plan's id there for you.
@@ -28,8 +29,7 @@ value directly, then re-send.)
 
 - `apiKey` is a **secret** variable: Bruno keeps its value in your OS keychain /
   a local `.env`, never in these committed files. Each person sets their own.
-- The default `baseUrl` points at Life Sanctuary Church's instance. For another
-  church's deployment, change it to that project's
+- Set `baseUrl` in the Production environment to your own project's
   `https://<project-ref>.supabase.co/functions/v1/projection-api`.
 - No `.gitignore` needed here — none of these files contain a key. Just don't
   hardcode one into the environment's `vars` block.
