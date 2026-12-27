@@ -1,10 +1,11 @@
 -- ============================================================================
--- Public demo site: lockdown + nightly reset (docs/DEMO-SITE.md).
+-- Public demo site: lockdown, limits + nightly reset (docs/DEMO-SITE.md).
 --
 -- NEVER run this on a church's instance: demo.reset() empties every table.
 -- It is not a migration for that reason. `node scripts/build-demo-site-sql.mjs`
 -- puts supabase/seeds/demo-data.sql in at the marker and prints the result.
--- Safe to re-run on the demo project, e.g. after the seed changes.
+-- Safe to re-run on the demo project, e.g. after the seed changes or a release
+-- adds a table.
 -- ============================================================================
 
 begin;
@@ -76,6 +77,96 @@ begin
   end if;
 end $policies$;
 
+-- Limits, so visitors can't fill the free tier between resets. Triggers, because
+-- the API is as open to a visitor as the app is. They are security definer: a
+-- count under the visitor's own RLS would miss rows. demo.reset() skips them,
+-- or a full demo would block its own reset.
+create or replace function demo.over_size()
+returns boolean
+language sql
+stable
+set search_path = ''
+as $$
+  select pg_database_size(current_database()) > 100 * 1024 * 1024;
+$$;
+
+create or replace function demo.limit_entry()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  if current_setting('demo.resetting', true) = 'on' then
+    return new;
+  end if;
+  if octet_length(new::text) > 100000 then
+    raise exception 'Demo limit: that entry is too long.';
+  end if;
+  return new;
+end;
+$$;
+
+-- TG_ARGV[0] is the table's row cap.
+create or replace function demo.limit_table()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_rows bigint;
+begin
+  if current_setting('demo.resetting', true) = 'on' then
+    return null;
+  end if;
+  if tg_op = 'INSERT' then
+    execute format('select count(*) from %I.%I', tg_table_schema, tg_table_name)
+      into v_rows;
+    if v_rows > tg_argv[0]::bigint then
+      raise exception 'Demo limit reached: at most % here. Delete some, or come back after the overnight reset.', tg_argv[0];
+    end if;
+  end if;
+  -- An update nested in another trigger is a delete clearing a reference
+  -- (on delete set null), and deleting always works.
+  if (tg_op = 'INSERT' or pg_trigger_depth() = 1) and demo.over_size() then
+    raise exception 'The demo is full. Come back after the overnight reset.';
+  end if;
+  return null;
+end;
+$$;
+
+-- The logs have no limits: visitors can't write to them directly, and a full
+-- log would block the ordinary edits and deletes it records.
+do $limits$
+declare
+  t record;
+begin
+  for t in
+    select c.relname, case c.relname
+        when 'people' then 400
+        when 'teams' then 400
+        when 'songs' then 200
+        when 'song_arrangements' then 400
+        when 'plans' then 200
+        else 5000
+      end as cap
+    from pg_class c
+    where c.relnamespace = 'public'::regnamespace
+      and c.relkind in ('r', 'p')
+      and c.relname not in ('audit_log', 'email_log', 'projection_api_requests')
+  loop
+    execute format('drop trigger if exists demo_limit_entry on public.%I', t.relname);
+    execute format(
+      'create trigger demo_limit_entry before insert or update on public.%I '
+      'for each row execute function demo.limit_entry()', t.relname);
+    execute format('drop trigger if exists demo_limit_table on public.%I', t.relname);
+    execute format(
+      'create trigger demo_limit_table after insert or update on public.%I '
+      'for each statement execute function demo.limit_table(%L)', t.relname, t.cap);
+  end loop;
+end $limits$;
+
 -- The seed dates its plans from current_date, so it runs on Sydney's day.
 create or replace function demo.reset()
 returns void
@@ -88,6 +179,9 @@ declare
   v_login uuid;
   v_tables text;
 begin
+  -- Lifts the limits for this function's own writes.
+  perform set_config('demo.resetting', 'on', true);
+
   select id into strict v_login from auth.users where email = 'demo@example.com';
 
   select string_agg(format('public.%I', c.relname), ', ') into v_tables
@@ -105,10 +199,15 @@ begin
   where id = '0de00001-0000-4000-8000-000000000001';
 
   delete from auth.mfa_factors where user_id = v_login;
+  -- Every visit leaves a session behind, which counts towards the size limit.
+  delete from auth.sessions
+  where user_id = v_login and created_at < now() - interval '2 days';
   delete from public.audit_log;
+
+  perform set_config('demo.resetting', 'off', true);
 end;
 $reset$;
-revoke all on function demo.reset() from public, anon, authenticated;
+revoke all on all functions in schema demo from public, anon, authenticated;
 
 select demo.reset();
 
