@@ -75,7 +75,30 @@ begin
       to anon, authenticated
       using (false) with check (false);
   end if;
+  if not exists (
+    select 1 from pg_policies
+    where schemaname = 'storage' and tablename = 'objects'
+      and policyname = 'Demo site removes no files'
+  ) then
+    create policy "Demo site removes no files"
+      on storage.objects as restrictive for delete
+      to anon, authenticated
+      using (false);
+  end if;
 end $policies$;
+
+-- The notice board is on everyone's Home, so visitors can't post links there or
+-- take the manual down. (Nobody can edit a notice: the app has no such policy.)
+drop policy if exists "Demo visitors add no notices" on public.notices;
+create policy "Demo visitors add no notices"
+  on public.notices as restrictive for insert
+  to anon, authenticated
+  with check (false);
+drop policy if exists "Demo visitors remove no notices" on public.notices;
+create policy "Demo visitors remove no notices"
+  on public.notices as restrictive for delete
+  to anon, authenticated
+  using (false);
 
 -- Limits, so visitors can't fill the free tier between resets. Triggers, because
 -- the API is as open to a visitor as the app is. They are security definer: a
@@ -197,6 +220,13 @@ begin
   update public.people
   set auth_user_id = v_login, email = 'demo@example.com'
   where id = '0de00001-0000-4000-8000-000000000001';
+
+  -- The user manual, if its PDF has been uploaded (docs/DEMO-SITE.md). Files
+  -- aren't touched by the reset, only the notice that points at this one.
+  insert into public.notices (message, storage_path, file_name)
+  select 'User Manual', o.name, 'LSCroster-User-Manual.pdf'
+  from storage.objects o
+  where o.bucket_id = 'notices' and o.name = 'user-manual.pdf';
 
   delete from auth.mfa_factors where user_id = v_login;
   -- Every visit leaves a session behind, which counts towards the size limit.

@@ -10,7 +10,8 @@ its own Vercel project, with four differences:
   sign-in form with an "Open the demo" button and show a banner on every page.
   Both are readable in the bundle, so never set them on a real church's copy.
 - **Lockdown.** Visitors share one coordinator login. A trigger stops anyone
-  changing its email or password, and storage takes no uploads.
+  changing its email or password, storage takes no uploads, and the notice board
+  can't be changed.
 - **Limits.** Until the next reset, the database refuses more than 400 people,
   400 teams, 200 songs, 400 arrangements, 200 plans, or 5,000 rows in any other
   table except the logs. It also refuses an entry over 100,000 bytes, and any
@@ -46,7 +47,11 @@ checkout stays linked to the live one.
    ```
 
    It refuses to run on a database that already holds real people.
-5. Create a second Vercel project from the same repository, with
+5. Optional: put the user manual on the notice board. Build it with
+   `npm run manual:pdf -- --church="Demo Church"`, upload it as `user-manual.pdf`
+   to the `notices` bucket (**Storage** in the dashboard), then reset the demo.
+   Every reset puts the notice back. To replace the manual later, upload over it.
+6. Create a second Vercel project from the same repository, with
    `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`, `VITE_DEMO_EMAIL` and
    `VITE_DEMO_PASSWORD`.
 

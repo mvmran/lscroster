@@ -436,7 +436,7 @@ export function SettingsPage() {
       {/* Everyone's own: how their pad and click sound. */}
       <SoundsCard />
       {canManageServiceTypes && <ServiceTypesLinkCard />}
-      {canGovern && <ManageNoticeBoardCard />}
+      {canGovern && !demoLogin && <ManageNoticeBoardCard />}
       {canGovern && <PermissionTemplatesCard />}
       {isAdmin && <DeleteSafetyCard />}
       {isAdmin && <CommunicationsSetupCard />}
