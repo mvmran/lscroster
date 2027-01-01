@@ -283,8 +283,8 @@ function JobsForm({ settings }: { settings: ChurchSettings }) {
           <SendNow job="nudge" label="nudges" />
         </Label>
         <p className="text-muted-foreground text-xs">
-          Days between follow-up emails to people who haven't responded, until
-          they do. Set to <strong>0</strong> to turn nudges off.
+          Days to wait before one follow-up email to people who haven't
+          responded. Set to <strong>0</strong> to turn nudges off.
         </p>
         <div className="flex items-center gap-2">
           <Input
