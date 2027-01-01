@@ -77,6 +77,8 @@ migrations first — [SETUP.md](docs/SETUP.md) walks through both halves in orde
   roster-status digest for leaders, naming the teams it covers
 - A worship set-list email at publish time, laid out like the Word document your
   team already uses
+- Additional email addresses per person (a work address, a spouse), each sent its
+  own copy; only the primary one signs in
 - Per-person email preferences, one box per kind of email — every email they
   cover ends with a link straight to them
 - Every send logged, with the delivery result, in Settings → Email delivery

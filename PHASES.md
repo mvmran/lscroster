@@ -206,6 +206,18 @@ docs only).
 
 ---
 
+## Open items — 2027-01-01
+- [ ] **Release v1.1.2?** Everything since `v1.1.1` (sign-in follows the email,
+  additional addresses, the demo's member login) is on `main` and deployed but not
+  tagged. Regenerate both manual PDFs after tagging (the version is printed in
+  them) and upload the Demo Church one to the demo's `notices` bucket.
+- [ ] `supabase/seed.sql` (local only) grants the whole of `people_directory` to
+  anon and authenticated after the migrations lock it (0061), so a local check of
+  that view's grants passes or fails wrongly. Production is right: checked
+  2027-01-01. Leave the view out of the loop, as `people` is.
+
+---
+
 ## A login follows the person's email — 2027-01-01 (20270101000000)
 - [x] An admin editing the email of someone who signs in changed only
   `people.email`: rosters went to the new address while signing in and password
