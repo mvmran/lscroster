@@ -164,9 +164,9 @@ crash — it is a plausible-looking roster that is quietly wrong.
 The **git tag is the version**. Releases are cut as annotated tags with matching
 GitHub releases, and instance owners upgrade by merging a tag rather than
 tracking `main`, so they only ever land on a state that was deliberately
-released. `package.json` stays at `0.0.0`: nothing reads it, the app is never
-published to a registry, and a version that lives in two places is a version
-that will disagree with itself.
+released. `package.json` carries the same number, set in the release commit,
+because the Settings footer shows it and Vercel builds from a clone without tags.
+The app is never published to a registry.
 
 ## Deliberately not built
 

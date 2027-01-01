@@ -151,11 +151,9 @@ The gap: named members need specific day-to-day jobs without a global role.
 - [x] **Fixed (0046):** `person_scheduling_prefs`, `person_pairings` and
   `person_recurring_unavailability` SELECT tightened to
   `is_admin_or_coordinator() or schedules_any_team()` (was `using(true)`). DB-probed.
-- [ ] Leak, smaller: the `plan-attachments` bucket is readable by any signed-in
-  user with no plan-visibility check, so a draft plan's files are readable by
-  path. **Deferred — blocked:** tightening it means dropping the permissive
-  SELECT policy on `storage.objects`, which the migration role can't drop/alter.
-  Needs a privileged step or an Edge-Function signed-URL path (decide approach).
+- [x] **Fixed (20270101105246):** the `plan-attachments` bucket was readable by any
+  signed-in user, so a draft plan's files could be opened by path. A restrictive
+  SELECT policy beside the permissive one narrows it to the plan's visibility.
 - [x] **Fixed (0047):** coordinators now satisfy `can_manage_team()`, so the
   person-page team-membership editing they were offered now succeeds.
 - [x] **Fixed (0047/0048):** `plan_rule_mutes` management widened to
@@ -206,10 +204,51 @@ docs only).
 
 ---
 
-## Open items — 2027-01-01
+## Batch: review leftovers — 2027-01-02 (20270101105246)
+The unverified findings left open by the October reviews, checked against the code.
+Ten fixed here; the rest are ticked or explained where they were listed.
+- [x] **Position maximum** was saved but never read. Over it is now an `OVER_MAXIMUM`
+  warning (plan, Matrix, publish gate), never a block. Suggest roster stops at it,
+  a rule's named person included, and fills a Required rule's person before a
+  Preferred one's. **Decided (user):** a plan's minimum or a rule set above the
+  maximum lifts it (`effectiveMaximum`).
+- [x] **Invitation:** if the sign-in after accepting fails, the sign-in page says the
+  account is ready and fills in the email, also when someone else is signed in.
+- [x] **My Schedule** loaded for ever for a login with no person; it now says so, and
+  a failed load says that instead.
+- [x] **Min stepper** (plan, Matrix) is locked until overrides, rules and mutes are
+  in, and stays locked if one fails: a step wrote over a rule or an override.
+- [x] **Reset link** on a device whose clock is an hour or more fast was refused. A
+  token that already looks expired is aged by its own `iat`.
+- [x] **Speed:** `useSchedulingRulesData` returned a new object each render, so every
+  column was validated and its engine state rebuilt on every click (72 builds for
+  four clicks; now none).
+- [x] **PDF errors** (run sheet, lyrics sheet) say to reload: Chromium doesn't retry
+  a module that failed to load.
+- [x] **Draft plan files** follow the plan's visibility. Probed with each role's token:
+  those who can't see the plan can't list, read, sign, upload, overwrite, move or
+  delete; those allowed still can, and a deleted plan's files still go.
+- [x] **Pairings:** "Household" never did anything and can't be added any more (the
+  enum value stays, for a church that saved one); Strict shows only for Avoid, the
+  only kind it affects.
+- [x] **Suggest roster:** a double click on "Add N to plan" inserted twice and showed
+  a raw duplicate-key error.
+- Verified: two playtest rounds in headless Chromium on the local stack (by an agent
+  that hadn't seen the code), the user's own review, `/code-review xhigh` (two
+  findings, both fixed), `npm run ci`.
+- [ ] Seen on the way, older than this batch: a failed Min save shows a raw "Failed to
+  fetch"; Suggest roster can list the same unfilled position twice; opening a file
+  after its plan is unpublished says "Object not found"; the phone menu logs a
+  missing `DialogTitle`.
+- Upgrade: `db push` before the new bundle; no function changes. A position that
+  already has a maximum starts warning when it is exceeded.
+
+---
+
+## Open items — 2027-01-02
 - [ ] **Release v1.1.2?** Everything since `v1.1.1` (sign-in follows the email,
-  additional addresses, the demo's member login) is on `main` and deployed but not
-  tagged. Regenerate both manual PDFs after tagging (the version is printed in
+  additional addresses, the demo's member login, the review-leftovers batch) is on
+  `main` and deployed but not tagged. Regenerate both manual PDFs after tagging (the version is printed in
   them) and upload the Demo Church one to the demo's `notices` bucket.
 - [ ] `supabase/seed.sql` (local only) grants the whole of `people_directory` to
   anon and authenticated after the migrations lock it (0061), so a local check of
@@ -1772,8 +1811,9 @@ problem card on the way. Admin views an upcoming draft, signs out, a member
 signs in in the same tab with their reads held back: old provider shows the
 admin's draft, new one shows nothing until the member's data arrives.
 **Upgrade note:** none — app only.
-- [ ] **Open from the same review** (unverified, worst first): sign-in drops `search`/`hash` from `state.from`; the case rule in
-  `password-utils.ts` is ASCII-only; the current person's role is cached 5 min
+- [ ] **Open from the same review** (checked 2027-01-01: true, minor): sign-in drops
+  `search`/`hash` from `state.from` (no email link carries either). Harmless: the case
+  rule in `password-utils.ts` is ASCII-only; the current person's role is cached 5 min
   (UI only — RLS enforces); `changePasswordSchema` duplicates
   `passwordWithConfirm`, and the digits-only common passwords can't be hit.
 
@@ -1836,15 +1876,11 @@ The new bundle works with the setting on or off.
   project.** Still off when checked 2026-10-25
   (`security_update_password_require_current_password: false` in the
   Management API's auth config); `docs/SETUP.md` Step 8 has the switch.
-- [ ] **Open from the same review** (unverified, worst first): the recovery
-  hour compares the device clock with the server's `amr` timestamp, so a phone
-  clock an hour out rejects good links; `usePermissions` has no loading state,
-  so `songDeleteAllowed` / `personDeleteAllowed` read `true` before settings
-  load; accept-invite drops to `/signin` with no message when the
-  auto-sign-in fails (the invite is then used); `use-current-person.ts` casts
-  `people_directory` rows to `Tables<'people'>`; `recovery-session.ts` decodes
-  the JWT by hand where `getClaims()` would do. (Sign-in dropping
-  `search`/`hash` is already open above.)
+- [x] **From the same review** (checked 2027-01-01): the fast-clock reset link and the
+  silent accept-invite are fixed in the 2027-01-02 batch. Not a fault:
+  `songDeleteAllowed` / `personDeleteAllowed` before settings load (`RequireAuth`
+  waits for settings). Left as harmless: the `Tables<'people'>` cast in
+  `use-current-person.ts` and the hand-decoded JWT in `recovery-session.ts`.
 
 (0065) `replace_team_service_types`, `replace_service_type_teams`,
 `save_conditional_rule` **Team links and rules save whole; Suggest roster skips
@@ -1905,14 +1941,9 @@ four columns kept Suggest roster; a rule raising Keys to 3 showed Min 3 with
 the rule's tooltip and a red understaffed cell. `npm run ci` green.
 USER-MANUAL §8.4, §8.5 and §12.11 updated.
 **Upgrade note:** none — app only.
-- [ ] **Open from the same review** (cut by the finding cap, unverified):
-  `max_count` is saved but neither the validator nor the engine reads it;
-  "Household — serve together" pairings are ignored by both; every Matrix
-  column's Suggest button runs its own `useAutoScheduler` (assignments query
-  plus person maps); `useApplySuggestions` copies part of
-  `useInvalidateAssignments` and misses `person-schedule` / `roster-workload`;
-  My Schedule may show its skeleton forever for an account with no linked
-  person (a disabled query is pending in TanStack v5) — check the route guard.
+- [x] **From the same review** (checked 2027-01-01): `max_count`, Household pairings
+  and My Schedule's endless skeleton are fixed in the 2027-01-02 batch. Every Matrix
+  column still has its own `useAutoScheduler`, now rebuilt only when data changes.
 
 (no migration) **Re-review of the scheduling fixes: decliners, bulk resend,
 deleted positions** (2026-10-23, findings 1–3 of a `/code-review high` of
@@ -1940,16 +1971,14 @@ deleted positions** (2026-10-23, findings 1–3 of a `/code-review high` of
   against the foreign keys, not driven in a browser.
 `npm run ci` green.
 **Upgrade note:** none — app only.
-- [ ] **Open from the same re-review** (unverified): the Matrix stepper is
-  live before the rule data loads, so + can override a rule it hasn't seen
-  yet; `useApplySuggestions` still misses `person-schedule` / `roster-workload`
-  (reuse `useInvalidateAssignments`); a bulk-email dialog left open after a
-  partial failure keeps the sent plans selected ("(3/1)"); every Matrix render
-  re-validates every column (`useSchedulingRulesData`'s data isn't memoised);
-  a service ending after midnight counts as a point in `timesOverlap`;
-  `buildPlanSchedulingView` duplicates `buildPlanValidation` and the two
-  steppers duplicate their markup. Also seen: plan templates still save their
-  minimums as delete-then-insert (`replaceTemplateMinCounts`).
+- [ ] **Open from the same re-review** (checked 2027-01-01: true, minor):
+  `useApplySuggestions` misses `person-schedule` / `roster-workload`, so workload
+  figures can be 5 minutes old (reuse `useInvalidateAssignments`); a bulk-email dialog
+  left open after a partial failure keeps the sent plans selected ("(3/1)", it can't
+  send twice); a service ending after midnight counts as a point in `timesOverlap`;
+  `buildPlanSchedulingView` duplicates `buildPlanValidation` and the two steppers
+  duplicate their markup. Fixed in the 2027-01-02 batch: the live stepper and the
+  re-validation on every render. Fixed earlier (0067): template minimums.
 
 (0066) `reorder_plan_items` **Services: song deletes, early saves, reorder,
 iPhone downloads** (2026-10-23, findings 1, 2, 3, 6 and 10 of a
@@ -1992,10 +2021,10 @@ popup and the page stayed on the plan. 0066 applied twice clean; `npm run ci`
 green. Not on a real iPhone.
 **Upgrade note:** `db push` (0066) before the app — the new bundle calls the
 function.
-- [ ] **Open from the same review** (cut by the cap): duplicated
-  `useFunctionAvailable` hooks, near-duplicate plan/song attachment hooks, a
-  run-sheet PDF failure only logged to the console, `plan-item-lyrics` not
-  refreshed after lyrics are saved. (Template updates and weekly plan
+- [ ] **Open from the same review** (checked 2027-01-01: true, tidying only): duplicated
+  `useFunctionAvailable` hooks, near-duplicate plan/song attachment hooks,
+  `plan-item-lyrics` not refreshed after lyrics are saved (it refetches on opening).
+  The silent run-sheet PDF failure is fixed in the 2027-01-02 batch. (Template updates and weekly plan
   creation: fixed in 0067, below.)
 
 (no migration) **Services: a song item keeps its recording, AI helpers keep

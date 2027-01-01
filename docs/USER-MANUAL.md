@@ -1301,10 +1301,11 @@ position instead.
 - **Max per month**, **Target per month** and **Max in a row**;
 - **Regular unavailability** — e.g. *every* or *the 1st/last* Sunday of the
   month;
-- **Pairings** — *Prefers to serve with*, *Avoid serving with*, or *Household —
-  serve together*, optionally **Strict**.
+- **Pairings** — *Prefers to serve with* (Suggest roster leans towards putting
+  the two on together) or *Avoid serving with* (a warning when both are on; with
+  **Strict**, an error before publishing, and Suggest roster never pairs them).
 
-The suggestions and warnings in this chapter all take these into account.
+The suggestions and warnings in this chapter take these into account.
 
 <figure>
   <img src="screenshots/manual/plan-people.png" width="720"
@@ -1363,7 +1364,11 @@ needed**, **Maximum**, **Fill priority** (which positions the auto-scheduler
 fills first — lower numbers first, 0 included; blank means the usual 100), and
 whether it **Requires a qualified person (not just
 trainees)**. Minimums are what make empty spots show up as warnings, and what the
-auto-scheduler fills.
+auto-scheduler fills. Going over the maximum shows an **Over maximum** warning on
+the plan, in the Matrix and before publishing; you can still do it by hand, but
+Suggest roster won't. Leave the maximum blank for no limit. If a plan's minimum or
+a conditional rule asks for more people than the maximum, that higher number
+becomes the limit for that service.
 
 **Per-plan minimums.** On a plan's People card (or the Matrix), the **−** and
 **+** beside a position change how many people it needs **for that service

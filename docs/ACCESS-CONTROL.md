@@ -155,7 +155,7 @@ implicitly** — a "limited" person is a member with a subset of these.
 | `create_delete_plans` | Create and delete plans, and use plan templates. **Implies `edit_order_of_service`** (creating from a template writes the order). Also lets them delete files in the `plan-attachments` bucket (0058), so a deleted plan's files go with it — but only files no attachment row still names, never a live plan's (0062). |
 | `publish_plans` | Publish a plan (and unpublish), and send the set-list email. |
 | `manage_songs` | Create, edit and delete songs, and use the AI song helpers. |
-| `attach_plan_files` | Upload and manage a plan's attachment files. |
+| `attach_plan_files` | Upload and manage a plan's attachment files. (Reading a file follows the plan: whoever can see the plan can open its files, and nobody else — `20270101105246`.) |
 | `view_all_plans` | See **every** plan's lyrics/order sheet, drafts included — not just plans they're on. |
 
 Two things that follow from the design:
@@ -166,7 +166,7 @@ Two things that follow from the design:
   the order of service and lyrics, not who is scheduled.
 - Permissions are **church-wide** in scope (there is no per-service-type limit
   yet), and are **not** the same as rostering. Rostering is always the per-team
-  Team-Leader grant, never a permission.
+  Scheduler or Manager grant, never a permission.
 
 **Not grantable as a permission** (coordinator/admin only): granting permissions,
 granting team access, creating/deleting teams, service types,
