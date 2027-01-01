@@ -37,6 +37,8 @@ const personFormSchema = z
         }),
       )
       .max(MAX_ADDITIONAL_EMAILS),
+    /** The list as it was when the form opened: saved only if it was edited. */
+    additionalEmailsAtOpen: z.array(z.string()),
     phone: z.string().trim().refine(isValidPhone, { error: PHONE_ERROR }),
     birthday: z.string(), // yyyy-mm-dd from <input type="date">, or ''
     sex: z.enum(['', 'male', 'female']),
@@ -75,6 +77,7 @@ const emptyValues: PersonFormValues = {
   lastName: '',
   email: '',
   additionalEmails: [],
+  additionalEmailsAtOpen: [],
   phone: '',
   birthday: '',
   sex: '',

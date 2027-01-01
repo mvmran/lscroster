@@ -17,19 +17,24 @@ export async function logEmail(
   admin: SupabaseClient,
   { to, template, subject, result, personId, planId }: LogEmailParams,
 ): Promise<void> {
-  const reached = (result.sent && result.onlyTo) || to
-  const { error } = await admin.from('email_log').insert({
-    to_email: Array.isArray(reached) ? reached.join(', ') : reached,
-    template,
-    subject,
-    status: result.sent ? 'sent' : 'error',
-    error: result.sent
-      ? null
-      : result.reason === 'provider_error'
-        ? result.detail.slice(0, 500)
-        : 'email not configured',
-    person_id: personId ?? null,
-    plan_id: planId ?? null,
-  })
+  // A row for each address, as each is an email of its own.
+  const { error } = await admin.from('email_log').insert(
+    [to].flat().map((address, i) => {
+      const delivery = result.copies?.[i] ?? result
+      return {
+        to_email: address,
+        template,
+        subject,
+        status: delivery.sent ? 'sent' : 'error',
+        error: delivery.sent
+          ? null
+          : delivery.reason === 'provider_error'
+            ? delivery.detail.slice(0, 500)
+            : 'email not configured',
+        person_id: personId ?? null,
+        plan_id: planId ?? null,
+      }
+    }),
+  )
   if (error) console.error('email_log insert failed:', error)
 }

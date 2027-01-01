@@ -90,15 +90,31 @@ Deno.serve(async (req) => {
     if (!person.managed_by_person_id) {
       return jsonResponse({ error: 'This account has no manager' }, 400)
     }
-    const { data: manager } = await admin
+    const { data: manager, error: managerError } = await admin
       .from('people')
       .select('first_name, email, additional_emails')
       .eq('id', person.managed_by_person_id)
       .maybeSingle()
+    if (managerError) {
+      console.error('manager lookup failed:', managerError)
+      return jsonResponse({ error: 'Failed to remove the managing member' }, 500)
+    }
+    // The manager may have added an address of their own to the person. It goes
+    // too, or they'd keep getting the requests, with links that answer them.
+    const managers = [manager?.email, ...(manager?.additional_emails ?? [])].map((a) =>
+      a?.toLowerCase(),
+    )
+    const kept = (person.additional_emails as string[]).filter(
+      (a) => !managers.includes(a.toLowerCase()),
+    )
 
     const { error } = await admin
       .from('people')
-      .update({ managed_by_person_id: null, managed_accepted_at: null })
+      .update({
+        managed_by_person_id: null,
+        managed_accepted_at: null,
+        ...(kept.length < person.additional_emails.length && { additional_emails: kept }),
+      })
       .eq('id', personId)
     if (error) {
       console.error('detach manager failed:', error)

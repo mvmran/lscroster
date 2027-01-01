@@ -6,7 +6,13 @@
 import { z } from 'npm:zod@4'
 import { callerHasPermission, getCallerPerson, serviceClient } from '../_shared/auth.ts'
 import { corsHeaders, jsonResponse } from '../_shared/cors.ts'
-import { fetchEmailPrefs, onePerInbox, prefAllows, resolveRecipient } from '../_shared/email-prefs.ts'
+import {
+  fetchEmailPrefs,
+  onePerInbox,
+  prefAllows,
+  resolveRecipient,
+  type ResolvedRecipient,
+} from '../_shared/email-prefs.ts'
 import { logEmail } from '../_shared/email-log.ts'
 import { isEmailableActive } from '../_shared/person-status.ts'
 import { planNotificationEmail } from '../_shared/email-templates/plan-notification.ts'
@@ -278,24 +284,34 @@ Deno.serve(async (req) => {
     adminCopy: boolean
   }[] = []
   const seen = new Set<string>()
-  // Main addresses already sent this plan: an admin who manages someone on it
-  // has it already, on that person's behalf, and needs no copy as well.
-  const mainAddresses: string[] = []
   const recipients = [
     ...assignments.map((a) => ({ person: a.people, adminCopy: false })),
     ...adminCopies.map((person) => ({ person, adminCopy: true })),
   ]
-  for (const { person: p, adminCopy } of recipients) {
-    if (!isEmailableActive(p) || seen.has(p.id)) continue
-    seen.add(p.id)
-    if (!prefAllows(prefs, p.id, 'publish_emails')) continue
-    const recipient = await resolveRecipient(admin, p)
-    if (!recipient) continue
-    const emails = adminCopy
-      ? onePerInbox([recipient], mainAddresses)[0]
-      : recipient.emails
+  const reachable: {
+    person: AssignmentRow['people']
+    adminCopy: boolean
+    recipient: ResolvedRecipient
+  }[] = []
+  for (const { person, adminCopy } of recipients) {
+    if (!isEmailableActive(person) || seen.has(person.id)) continue
+    seen.add(person.id)
+    if (!prefAllows(prefs, person.id, 'publish_emails')) continue
+    const recipient = await resolveRecipient(admin, person)
+    if (recipient) reachable.push({ person, adminCopy, recipient })
+  }
+  // Everyone on the plan gets their own. Admins' copies are all the same, so one
+  // per inbox — and none where a plan email already has it as a main address: an
+  // admin who manages someone on the plan was sent it on that person's behalf.
+  const copies = reachable.filter((r) => r.adminCopy)
+  const copyInboxes = onePerInbox(
+    copies.map((r) => r.recipient),
+    reachable.filter((r) => !r.adminCopy).map((r) => r.recipient.emails[0]),
+  )
+  const copyEmails = new Map(copies.map((r, i) => [r.person.id, copyInboxes[i]]))
+  for (const { person: p, adminCopy, recipient } of reachable) {
+    const emails = copyEmails.get(p.id) ?? recipient.emails
     if (emails.length === 0) continue
-    mainAddresses.push(recipient.emails[0])
     const { subject, html } = planNotificationEmail({
       churchName,
       churchAddress: church?.address ?? null,

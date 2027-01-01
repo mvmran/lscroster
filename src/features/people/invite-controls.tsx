@@ -21,7 +21,7 @@ import {
 } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { ManageAccountDialog } from '@/features/people/manage-account-dialog'
-import { fullName } from '@/features/people/person-utils'
+import { allEmails, fullName } from '@/features/people/person-utils'
 import {
   usePersonInvitation,
   useRevokeInvite,
@@ -136,6 +136,13 @@ export function InviteControls({ person }: { person: Person }) {
   // --- Managed account: an existing member looks after this person ----------
   if (isManaged) {
     const managerName = manager.data ? fullName(manager.data) : '…'
+    // account-access takes the manager's own addresses off; the rest stay.
+    const managerEmails = manager.data
+      ? allEmails(manager.data).map((a) => a.toLowerCase())
+      : []
+    const keptEmails = person.additional_emails.filter(
+      (a) => !managerEmails.includes(a.toLowerCase()),
+    )
     return (
       <div className="flex flex-col gap-3">
         <div className="flex items-center gap-2 rounded-md px-3 py-2">
@@ -207,6 +214,19 @@ export function InviteControls({ person }: { person: Person }) {
                   ? `${person.first_name} keeps their own sign-in.`
                   : 'The account returns to pending — you can assign another member or send an email invitation instead.'}
               </AlertDialogDescription>
+              {keptEmails.length > 0 && (
+                <div className="text-muted-foreground text-sm">
+                  <p>
+                    {person.first_name}'s additional email addresses stay. If one of
+                    these is {managerName}'s, remove it under Edit:
+                  </p>
+                  <ul className="text-foreground mt-1 font-medium break-all">
+                    {keptEmails.map((address) => (
+                      <li key={address}>{address}</li>
+                    ))}
+                  </ul>
+                </div>
+              )}
             </AlertDialogHeader>
             <AlertDialogFooter>
               <AlertDialogCancel>Cancel</AlertDialogCancel>

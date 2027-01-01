@@ -247,13 +247,19 @@ docs only).
   member's *primary* address plus their own additional ones; the manager's
   additional addresses aren't copied in. Additional addresses alone don't make a
   person emailable.
-- [x] One email per person with several recipients, so restoring after a failed
-  send still works per person; `email_log.to_email` lists them all. Where one copy
-  per inbox is enough (set list, admins' publish copies), `onePerInbox()` settles
-  primary addresses first: being on someone's list never costs you your own email.
-- [x] The batch send uses Resend's permissive validation: an address it refuses
-  fails only that email, which is retried to the primary address alone. A dropped
-  connection there is now a failed send like any other, so stamps are put back.
+- [x] Each address gets its own email, so nobody reads the others in the To line
+  (a managing member's is masked in the app), and its own `email_log` row. A person
+  counts as sent when any copy went: its links are in someone's hands. Where one
+  copy per inbox is enough (set list, admins' publish copies), `onePerInbox()`
+  settles primary addresses first: being on someone's list never costs you your
+  own email.
+- [x] The batch send uses Resend's permissive validation, so an address it refuses
+  fails only that email. With no answer it asks again under the same
+  `Idempotency-Key` before calling it a failed send: putting the old token back
+  after Resend did take the emails would leave dead Accept and Decline links.
+- [x] Removing a managing member also takes their own addresses off the person's
+  list, and the dialog shows the ones that stay.
+- Each address counts towards Resend's quota (free plan: 100 a day).
 - Labels: "Primary email" and "Additional email addresses" on a person's page and
   form; "Email" stays on the People list and the sign-in page.
 - Upgrade: `db push`, then `functions deploy` (all), before the new bundle.

@@ -669,6 +669,7 @@ change one by typing over it, or press **×** to remove it, then **Save changes*
 You can do this for yourself and for anyone you manage (§5.6); admins can for
 everyone.
 
+- Each address gets its own copy, and can't see the others.
 - They're for receiving emails only. People sign in with the primary email, and
   invitations and password resets go there alone.
 - The same address can be on several people, and can be someone else's sign-in.
@@ -775,8 +776,10 @@ themselves, so its link stops working. Once confirmed, the managing member:
 - can edit the person's details, additional email addresses (§5.4), blockouts and
   email preferences.
 
-Remove the managing member with the **×** beside their name; they're emailed
-about the change.
+Remove the managing member with the bin button beside their name; they're emailed
+about the change, and any address of theirs comes off the person's additional
+email addresses. The confirmation lists the ones that stay — check none of them
+belongs to the managing member.
 
 ## 5.7 Importing people from a spreadsheet (CSV)
 

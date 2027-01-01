@@ -8,7 +8,11 @@
 // instead of dozens.
 
 interface SendEmailParams {
-  /** One address, or several for one person: the first is their main one. */
+  /**
+   * One address, or several for one person: the main one first. Each address
+   * gets its own email, so nobody reads the others in the To line and one that
+   * Resend refuses costs only itself.
+   */
   to: string | string[]
   subject: string
   html: string
@@ -16,11 +20,16 @@ interface SendEmailParams {
   fromName: string
 }
 
-export type SendEmailResult =
-  /** `onlyTo`: Resend refused one of several addresses, so only this one got it. */
-  | { sent: true; id: string; onlyTo?: string }
+type Delivery =
+  | { sent: true; id: string }
   | { sent: false; reason: 'not_configured' }
   | { sent: false; reason: 'provider_error'; detail: string }
+
+/**
+ * For several addresses, `sent` means at least one got it (a link in it is in
+ * someone's hands), and `copies` says how each went, in the order of `to`.
+ */
+export type SendEmailResult = Delivery & { copies?: Delivery[] }
 
 // Resend allows 2 requests/second. Space successive calls ~550ms apart (a touch
 // over the 500ms floor for headroom) so we never trip the limit, even when a
@@ -44,157 +53,162 @@ function credentials(): { emailFrom: string; apiKey: string } | null {
   return { emailFrom, apiKey }
 }
 
-/** The same email to the main address alone, when there was more than one. */
-function mainAddressOnly(item: SendEmailParams): (SendEmailParams & { to: string }) | null {
-  return Array.isArray(item.to) && item.to.length > 1 ? { ...item, to: item.to[0] } : null
+/** How long to wait before asking again after no answer. */
+const RETRY_DELAYS_MS = [1000, 3000]
+
+/**
+ * One rate-limited call. No answer doesn't mean nothing was sent: the connection
+ * can drop after Resend took the emails. So it asks again with the same
+ * Idempotency-Key, which answers for the first attempt instead of sending twice
+ * (409 while that attempt is still running). Null when Resend can't be reached.
+ */
+async function post(
+  path: string,
+  apiKey: string,
+  payload: unknown,
+  headers: Record<string, string> = {},
+): Promise<{ ok: boolean; status: number; text: string } | null> {
+  const idempotencyKey = crypto.randomUUID()
+  for (let attempt = 0; ; attempt++) {
+    await rateLimit()
+    const last = attempt === RETRY_DELAYS_MS.length
+    try {
+      const response = await fetch(`https://api.resend.com${path}`, {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${apiKey}`,
+          'Content-Type': 'application/json',
+          'Idempotency-Key': idempotencyKey,
+          ...headers,
+        },
+        body: JSON.stringify(payload),
+      })
+      const text = await response.text()
+      if (response.status !== 409 || last) {
+        return { ok: response.ok, status: response.status, text }
+      }
+    } catch (error) {
+      console.error('Resend unreachable:', error)
+      if (last) return null
+    }
+    await new Promise((resolve) => setTimeout(resolve, RETRY_DELAYS_MS[attempt]))
+  }
+}
+
+const UNREACHABLE: Delivery = {
+  sent: false,
+  reason: 'provider_error',
+  detail: 'could not reach Resend',
 }
 
 export async function sendEmail(item: SendEmailParams): Promise<SendEmailResult> {
-  const { to, subject, html, fromName } = item
+  if (Array.isArray(item.to)) return (await sendEmailBatch([item]))[0]
   const creds = credentials()
   if (!creds) return { sent: false, reason: 'not_configured' }
 
-  await rateLimit()
-  // No connection is a failed send like any other: callers log it and carry on.
-  let response: Response
-  try {
-    response = await fetch('https://api.resend.com/emails', {
-      method: 'POST',
-      headers: {
-        Authorization: `Bearer ${creds.apiKey}`,
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify({
-        from: `${fromName} <${creds.emailFrom}>`,
-        to,
-        subject,
-        html,
-      }),
-    })
-  } catch (error) {
-    console.error('Resend unreachable:', error)
-    return { sent: false, reason: 'provider_error', detail: 'could not reach Resend' }
-  }
-
+  const response = await post('/emails', creds.apiKey, {
+    from: `${item.fromName} <${creds.emailFrom}>`,
+    to: item.to,
+    subject: item.subject,
+    html: item.html,
+  })
+  if (!response) return UNREACHABLE
   if (!response.ok) {
-    const detail = await response.text()
-    console.error('Resend error:', response.status, detail)
-    // An additional address Resend won't take mustn't cost the person the email.
-    const retry = response.status === 422 ? mainAddressOnly(item) : null
-    if (retry) {
-      const result = await sendEmail(retry)
-      return result.sent ? { ...result, onlyTo: retry.to } : result
-    }
-    return { sent: false, reason: 'provider_error', detail }
+    console.error('Resend error:', response.status, response.text)
+    return { sent: false, reason: 'provider_error', detail: response.text }
   }
-
-  const { id } = (await response.json()) as { id: string }
+  const { id } = JSON.parse(response.text) as { id: string }
   return { sent: true, id }
 }
 
 /** Resend's Batch API accepts at most 100 emails per request. */
 const BATCH_LIMIT = 100
 
+type Copy = Omit<SendEmailParams, 'to'> & { to: string }
+
 /**
  * Send many emails through Resend's Batch API (issue #18): up to 100 per HTTP
  * call, each call rate-limited like a single send. Returns one result per input
  * item, in the same order, so callers can log each attempt individually.
- *
- * Permissive validation: people type their own additional addresses, and by
- * default one that Resend refuses fails all 100 emails in the call. An email
- * refused that way is tried again to the person's main address alone.
  */
 export async function sendEmailBatch(
   items: SendEmailParams[],
 ): Promise<SendEmailResult[]> {
   if (items.length === 0) return []
   const creds = credentials()
-  if (!creds) return items.map(() => ({ sent: false, reason: 'not_configured' }))
 
-  const results: SendEmailResult[] = []
-  const retries: { index: number; item: SendEmailParams & { to: string } }[] = []
-  for (let i = 0; i < items.length; i += BATCH_LIMIT) {
-    const chunk = items.slice(i, i + BATCH_LIMIT)
-    await rateLimit()
-    // No connection is a failed send, not a crash: callers put back what they
-    // stamped beforehand only when they get a result.
-    let response: Response
-    try {
-      response = await fetch('https://api.resend.com/emails/batch', {
-        method: 'POST',
-        headers: {
-          Authorization: `Bearer ${creds.apiKey}`,
-          'Content-Type': 'application/json',
-          'x-batch-validation': 'permissive',
-        },
-        body: JSON.stringify(
-          chunk.map((item) => ({
-            from: `${item.fromName} <${creds.emailFrom}>`,
-            to: item.to,
-            subject: item.subject,
-            html: item.html,
-          })),
-        ),
-      })
-    } catch (error) {
-      console.error('Resend unreachable:', error)
-      for (const _item of chunk) {
-        results.push({
-          sent: false,
-          reason: 'provider_error',
-          detail: 'could not reach Resend',
-        })
-      }
-      continue
-    }
-
-    if (!response.ok) {
-      const detail = await response.text()
-      console.error('Resend batch error:', response.status, detail)
-      for (const _item of chunk) {
-        results.push({ sent: false, reason: 'provider_error', detail })
-      }
-      continue
-    }
-
-    // Resend returns { data: [{ id }, ...], errors: [{ index, message }, ...] }:
-    // the ids in request order, without the refused emails (read either way).
-    const body = (await response.json()) as {
-      data?: { id: string }[]
-      errors?: { index: number; message: string }[]
-    }
-    const ids = body.data ?? []
-    const refused = new Map((body.errors ?? []).map((e) => [e.index, e.message]))
-    const aligned = ids.length === chunk.length
-    let next = 0
-    chunk.forEach((item, idx) => {
-      const refusal = refused.get(idx)
-      if (refusal !== undefined) {
-        console.error('Resend refused an email:', refusal)
-        const retry = mainAddressOnly(item)
-        if (retry) retries.push({ index: results.length, item: retry })
-        results.push({ sent: false, reason: 'provider_error', detail: refusal })
-        return
-      }
-      const id = ids[aligned ? idx : next++]?.id
-      results.push(
-        id
-          ? { sent: true, id }
-          : {
-              sent: false,
-              reason: 'provider_error',
-              detail: 'missing id in batch response',
-            },
-      )
-    })
+  // One email per address. A person's copies stay in one call, so a call that
+  // fails can't leave them with only some of them.
+  const chunks: Copy[][] = [[]]
+  for (const item of items) {
+    const copies = [item.to].flat().map((to) => ({ ...item, to }))
+    if (chunks[chunks.length - 1].length + copies.length > BATCH_LIMIT) chunks.push([])
+    chunks[chunks.length - 1].push(...copies)
   }
 
-  if (retries.length > 0) {
-    const retried = await sendEmailBatch(retries.map((r) => r.item))
-    retries.forEach(({ index, item }, i) => {
-      const result = retried[i]
-      results[index] = result.sent ? { ...result, onlyTo: item.to } : result
-    })
+  const deliveries: Delivery[] = []
+  for (const chunk of chunks) {
+    deliveries.push(
+      ...(creds
+        ? await sendChunk(chunk, creds)
+        : chunk.map((): Delivery => ({ sent: false, reason: 'not_configured' }))),
+    )
   }
-  return results
+
+  let next = 0
+  return items.map((item) => {
+    if (!Array.isArray(item.to)) return deliveries[next++]
+    const copies = deliveries.slice(next, (next += item.to.length))
+    return { ...(copies.find((c) => c.sent) ?? copies[0]), copies }
+  })
+}
+
+async function sendChunk(
+  chunk: Copy[],
+  creds: { emailFrom: string; apiKey: string },
+): Promise<Delivery[]> {
+  // Permissive: people type their own additional addresses, and by default one
+  // that Resend refuses fails every email in the call.
+  const response = await post(
+    '/emails/batch',
+    creds.apiKey,
+    chunk.map((copy) => ({
+      from: `${copy.fromName} <${creds.emailFrom}>`,
+      to: copy.to,
+      subject: copy.subject,
+      html: copy.html,
+    })),
+    { 'x-batch-validation': 'permissive' },
+  )
+  if (!response) return chunk.map(() => UNREACHABLE)
+  if (!response.ok) {
+    console.error('Resend batch error:', response.status, response.text)
+    return chunk.map(() => ({
+      sent: false,
+      reason: 'provider_error',
+      detail: response.text,
+    }))
+  }
+
+  // Resend returns { data: [{ id }, ...], errors: [{ index, message }, ...] }:
+  // the ids in request order, without the refused emails (read either way).
+  const body = JSON.parse(response.text) as {
+    data?: ({ id?: string } | null)[]
+    errors?: { index: number; message: string }[]
+  }
+  const ids = body.data ?? []
+  const refused = new Map((body.errors ?? []).map((e) => [e.index, e.message]))
+  const aligned = ids.length === chunk.length
+  let next = 0
+  return chunk.map((_copy, idx): Delivery => {
+    const refusal = refused.get(idx)
+    if (refusal !== undefined) {
+      console.error('Resend refused an email:', refusal)
+      return { sent: false, reason: 'provider_error', detail: refusal }
+    }
+    const id = ids[aligned ? idx : next++]?.id
+    return id
+      ? { sent: true, id }
+      : { sent: false, reason: 'provider_error', detail: 'missing id in batch response' }
+  })
 }

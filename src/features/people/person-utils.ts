@@ -74,6 +74,7 @@ export function personToFormValues(person: Person): PersonFormValues {
     lastName: person.last_name,
     email: person.email ?? '',
     additionalEmails: person.additional_emails.map((value) => ({ value })),
+    additionalEmailsAtOpen: person.additional_emails,
     phone: person.phone ?? '',
     birthday: person.birthday ?? '',
     sex: person.sex ?? '',
@@ -85,11 +86,16 @@ export function personToFormValues(person: Person): PersonFormValues {
 export function formValuesToPerson(
   values: PersonFormValues,
 ): TablesInsert<'people'> {
+  const additional = values.additionalEmails.map((e) => e.value).filter(Boolean)
   return {
     first_name: values.firstName,
     last_name: values.lastName,
     email: values.email || null,
-    additional_emails: values.additionalEmails.map((e) => e.value).filter(Boolean),
+    // Left out unless edited here, so saving a phone number can't put back a list
+    // someone else has changed since the form opened.
+    ...(additional.join() !== values.additionalEmailsAtOpen.join() && {
+      additional_emails: additional,
+    }),
     phone: formatPhone(values.phone) || null,
     birthday: values.birthday || null,
     sex: values.sex || null,

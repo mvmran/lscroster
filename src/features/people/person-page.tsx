@@ -223,11 +223,6 @@ export function PersonPage() {
     }
     // The account-access function already cleared or changed it; don't re-send.
     if (opts?.skipEmail) delete update.email
-    // Only when it changed: an edit to a phone number on a stale screen must not
-    // put back a list someone else has since updated.
-    if (update.additional_emails?.join() === p.additional_emails.join()) {
-      delete update.additional_emails
-    }
     try {
       await updatePerson.mutateAsync({ id: p.id, values: update })
       toast.success('Saved')

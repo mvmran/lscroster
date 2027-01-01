@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest'
-import { accountStatus, allEmails, repeatedEmailIndexes } from '@/features/people/person-utils'
+import {
+  accountStatus,
+  allEmails,
+  formValuesToPerson,
+  personToFormValues,
+  repeatedEmailIndexes,
+} from '@/features/people/person-utils'
+import type { Person } from '@/features/people/use-people'
 
 type StatusInput = Parameters<typeof accountStatus>[0]
 
@@ -58,6 +65,27 @@ describe('accountStatus', () => {
 })
 
 describe('additional email addresses', () => {
+  it('are saved only when edited in the form', () => {
+    const opened = personToFormValues({
+      first_name: 'Mia',
+      last_name: 'Lee',
+      role: 'member',
+      additional_emails: ['a@x.test'],
+    } as Person)
+    expect(formValuesToPerson({ ...opened, phone: '0412 345 678' })).not.toHaveProperty(
+      'additional_emails',
+    )
+    expect(
+      formValuesToPerson({ ...opened, additionalEmails: [] }).additional_emails,
+    ).toEqual([])
+    expect(
+      formValuesToPerson({
+        ...opened,
+        additionalEmails: [{ value: 'a@x.test' }, { value: '' }, { value: 'b@x.test' }],
+      }).additional_emails,
+    ).toEqual(['a@x.test', 'b@x.test'])
+  })
+
   it('lists the primary one first, and copes without one', () => {
     expect(allEmails({ email: 'a@x.test', additional_emails: ['b@x.test'] })).toEqual([
       'a@x.test',
