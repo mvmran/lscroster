@@ -126,9 +126,16 @@ function useApplySuggestions(planId: string) {
           position_id: s.positionId,
         })),
       )
-      if (error) throw new Error(error.message)
+      if (error) {
+        throw new Error(
+          error.code === '23505'
+            ? 'The roster has changed since these were suggested, so nobody was added. Cancel and suggest again.'
+            : error.message,
+        )
+      }
     },
-    onSuccess: () => {
+    // After a failure too: a clash means this screen's roster is out of date.
+    onSettled: () => {
       queryClient.invalidateQueries({ queryKey: assignmentKeys.plan(planId) })
       queryClient.invalidateQueries({ queryKey: assignmentKeys.mine })
       queryClient.invalidateQueries({ queryKey: ['assignments-on-date'] })

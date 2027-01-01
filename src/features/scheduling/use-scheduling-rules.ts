@@ -103,27 +103,40 @@ export function useSetPlanMinCount() {
  * The "Min" stepper's value and setter, shared by the plan page and the Matrix
  * so they always show the same number. A manual override wins; otherwise a
  * fired conditional rule's minimum (issue #113); otherwise the team default.
- * Stepping writes an override, which then wins over the rule for this plan.
+ * Stepping writes an override, which then wins over the rule for this plan — so
+ * until the overrides, rules and mutes are in, `ready` is false and nothing is
+ * written: the number showing would be the team default, and a step from it
+ * would replace the real one. That includes one that failed to load (`failed`),
+ * which the validator carries on without.
  */
 export function usePlanMinStepper(
   planId: string,
   position: { id: string; min_count: number },
-  effective?: EffectiveMinimum,
+  effective: EffectiveMinimum | undefined,
+  loading: boolean,
 ) {
-  const { data: overrides } = useAllPlanMinCounts()
+  const overridesQuery = useAllPlanMinCounts()
+  const rulesQuery = useAllConditionalRules()
+  const mutesQuery = useAllPlanRuleMutes()
+  const overrides = overridesQuery.data
   const setMin = useSetPlanMinCount()
   const override = overrides?.find(
     (o) => o.plan_id === planId && o.position_id === position.id,
   )?.min_count
+  const missing = [overridesQuery, rulesQuery, mutesQuery].filter((q) => !q.data)
+  const ready = !loading && missing.length === 0
+  // Counted, not `isError`: opening the Matrix's menu retries a failed load, which
+  // clears the error until the retry fails too.
+  const failed = missing.some((q) => q.errorUpdateCount > 0)
   const ruleSet = override == null && effective?.source === 'rule' ? effective : null
   const value = override ?? ruleSet?.min ?? position.min_count
 
   function set(next: number, onError: (error: Error) => void) {
-    if (next < 0 || next > 99 || next === value) return
+    if (!ready || next < 0 || next > 99 || next === value) return
     setMin.mutate({ planId, positionId: position.id, minCount: next }, { onError })
   }
 
-  return { value, ruleSet, set, isPending: setMin.isPending }
+  return { value, ruleSet, set, ready, failed, isPending: setMin.isPending }
 }
 
 /** A person's non-declined assignment date for workload/cadence checks. */

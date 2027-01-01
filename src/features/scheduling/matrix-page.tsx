@@ -88,6 +88,7 @@ import type { EffectiveMinimum } from '@/features/scheduling/conditional-rules'
 import { worstSeverity, type RuleResult } from '@/features/scheduling/validate-service'
 import { fillMatrixWindow } from '@/features/scheduling/matrix-utils'
 import { SuggestRosterButton } from '@/features/scheduling/auto-schedule-dialog'
+import { RuleBadges } from '@/features/scheduling/validation-badges'
 import { BulkEmailButton } from '@/features/scheduling/bulk-email-dialog'
 import { MatrixTeamOrderDialog } from '@/features/scheduling/matrix-team-order-dialog'
 import {
@@ -161,52 +162,59 @@ function MatrixMinCount({
   planId,
   position,
   effective,
+  loading,
 }: {
   planId: string
   position: Position
   effective?: EffectiveMinimum
+  /** The rules behind `effective` are still loading. */
+  loading: boolean
 }) {
-  const stepper = usePlanMinStepper(planId, position, effective)
-  const { value, ruleSet } = stepper
+  const stepper = usePlanMinStepper(planId, position, effective, loading)
+  const { value, ruleSet, ready } = stepper
+  const failedHint = stepper.failed
+    ? "Couldn't load the minimum — reload the page to change it"
+    : undefined
   const set = (next: number) => stepper.set(next, (e) => toast.error(e.message))
 
   return (
     <div
       className="flex items-center gap-1 px-2 py-1.5"
       title={
-        ruleSet?.rule
+        failedHint ??
+        (ruleSet?.rule
           ? `Set by rule "${ruleSet.rule.name}". Changing it here overrides the rule for this plan only.`
-          : undefined
+          : undefined)
       }
     >
       <span className="text-muted-foreground mr-auto text-xs">Min required</span>
       <span
         className="inline-flex shrink-0"
-        title={value <= 0 ? 'This position is already optional' : undefined}
+        title={ready && value <= 0 ? 'This position is already optional' : undefined}
       >
         <Button
           variant="outline"
           size="icon"
           className="size-6"
-          disabled={value <= 0 || stepper.isPending}
+          disabled={!ready || value <= 0 || stepper.isPending}
           onClick={() => set(value - 1)}
           aria-label={`Decrease minimum for ${position.name}`}
-          title="One less person needed here"
+          title={failedHint ?? 'One less person needed here'}
         >
           <Minus className="size-3" />
         </Button>
       </span>
       <span className="w-4 text-center text-sm tabular-nums" aria-live="polite">
-        {value}
+        {ready ? value : '–'}
       </span>
       <Button
         variant="outline"
         size="icon"
         className="size-6"
-        disabled={stepper.isPending}
+        disabled={!ready || stepper.isPending}
         onClick={() => set(value + 1)}
         aria-label={`Increase minimum for ${position.name}`}
-        title="One more person needed here"
+        title={failedHint ?? 'One more person needed here'}
       >
         <Plus className="size-3" />
       </Button>
@@ -222,6 +230,7 @@ function MatrixCell({
   canManage,
   positionResults,
   effectiveMin,
+  rulesLoading,
   personResultsById,
   onAdd,
   onReplace,
@@ -237,6 +246,8 @@ function MatrixCell({
   positionResults: RuleResult[]
   /** The resolved minimum here — a fired rule's number shows in the stepper. */
   effectiveMin?: EffectiveMinimum
+  /** Rules or assignments still loading — `effectiveMin` isn't known yet. */
+  rulesLoading: boolean
   /** person_id → that person's validation results in this plan. */
   personResultsById: Map<string, RuleResult[]>
   onAdd: () => void
@@ -282,6 +293,7 @@ function MatrixCell({
 
   // Same test as the plan page: a rule's unmet minimum or person counts too.
   const understaffed = isUnderstaffed(positionResults)
+  const overMaximum = positionResults.filter((r) => r.code === 'OVER_MAXIMUM')
 
   return (
     <td className="border-l p-1.5 align-top">
@@ -392,6 +404,7 @@ function MatrixCell({
             </div>
           )
         })}
+        <RuleBadges results={overMaximum} className="self-start" />
         {canManage && (
           <div className="flex items-center gap-1">
             <button
@@ -426,7 +439,12 @@ function MatrixCell({
               <DropdownMenuContent align="end">
                 <DropdownMenuLabel>{position.name}</DropdownMenuLabel>
                 <DropdownMenuSeparator />
-                <MatrixMinCount planId={plan.id} position={position} effective={effectiveMin} />
+                <MatrixMinCount
+                  planId={plan.id}
+                  position={position}
+                  effective={effectiveMin}
+                  loading={rulesLoading}
+                />
                 <DropdownMenuSeparator />
                 <DropdownMenuItem onClick={onAdd}>
                   <UserPlus className="size-4" />
@@ -1288,6 +1306,7 @@ export function MatrixPage() {
                               planValidation?.byPosition.get(position.id) ?? []
                             }
                             effectiveMin={planValidation?.minimums.get(position.id)}
+                            rulesLoading={rules.isPending || !assignmentsQuery.data}
                             personResultsById={
                               planValidation?.byPerson ?? new Map()
                             }

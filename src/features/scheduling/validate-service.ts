@@ -42,6 +42,7 @@ export const RULE_SHORT_LABELS: Record<string, string> = {
   INACTIVE_SCHEDULED: 'On a break',
   MANDATORY_UNFILLED: 'Understaffed',
   NO_REQUIRED_LEVEL: 'Needs qualified',
+  OVER_MAXIMUM: 'Over maximum',
   TRAINEE_UNSUPERVISED: 'Unsupervised',
   OVER_CADENCE: 'Too frequent',
   MAX_CONSECUTIVE: 'Too many in a row',
@@ -145,6 +146,15 @@ export interface ServiceState {
   planMinOverrides?: ReadonlyMap<string, number>
   /** Rules muted on this plan. */
   mutedRuleIds?: ReadonlySet<string>
+}
+
+/**
+ * The most people a position takes here; null = no limit. A minimum raised above
+ * the team's maximum — for this plan, or by a rule — lifts it too: whoever asked
+ * for four wants four, and the position can't be understaffed and over at once.
+ */
+export function effectiveMaximum(maxCount: number | null, effectiveMin: number): number | null {
+  return maxCount == null ? null : Math.max(maxCount, effectiveMin)
 }
 
 /** Effective per-position minimums + rule statuses for this state. */
@@ -330,11 +340,12 @@ export function checkPairings(state: ServiceState): RuleResult[] {
 }
 
 /**
- * MANDATORY_UNFILLED + CONDITIONAL_MIN_UNFILLED + NO_REQUIRED_LEVEL —
+ * MANDATORY_UNFILLED + CONDITIONAL_MIN_UNFILLED + OVER_MAXIMUM + NO_REQUIRED_LEVEL —
  * per-position coverage against the *effective* minimum (plan override wins
  * over fired conditional rules, which win over the team default). Trainees
  * count towards the minimum; a `requires_level` position needs at least one
- * qualified person present.
+ * qualified person present. Going over the maximum is only ever a warning:
+ * rostering an extra person by hand is allowed.
  */
 export function checkCoverage(state: ServiceState): RuleResult[] {
   const people = peopleById(state)
@@ -371,6 +382,15 @@ export function checkCoverage(state: ServiceState): RuleResult[] {
           positionId: pos.id,
         })
       }
+    }
+    const max = effectiveMaximum(pos.maxCount, eff.min)
+    if (max != null && filled.length > max) {
+      results.push({
+        code: 'OVER_MAXIMUM',
+        severity: 'warning',
+        message: `${pos.name} takes at most ${max} but has ${filled.length} scheduled.`,
+        positionId: pos.id,
+      })
     }
     if (pos.requiresLevel && (eff.min >= 1 || filled.length > 0)) {
       const hasQualified = filled.some(

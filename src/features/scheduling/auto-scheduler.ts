@@ -11,6 +11,7 @@ import {
 } from '@/features/scheduling/conditional-rules'
 import {
   consecutiveRun,
+  effectiveMaximum,
   isUnavailableOn,
   type ValidationPerson,
   type ValidationProficiency,
@@ -352,7 +353,10 @@ export function autoSchedule(
   const positionById = new Map(state.positions.map((p) => [p.id, p]))
 
   /** Fill (or give up on) one unmet person-requirement — always progresses. */
-  function fillPersonRequirement(req: PersonRequirement): void {
+  function fillPersonRequirement(
+    req: PersonRequirement,
+    minimums: ResolvedRequirements['minimums'],
+  ): void {
     const key = personPositionKey(req.personId, req.targetPositionId)
     const pos = positionById.get(req.targetPositionId)
     if (!pos) {
@@ -373,6 +377,19 @@ export function autoSchedule(
         positionName: pos.name,
         teamName: pos.teamName,
         reason: describe("they're not set up for that position"),
+      })
+      givenUpReqs.add(key)
+      return
+    }
+    // A named person is wanted on top of whoever is there; not past the maximum.
+    const filled = roster.filter((r) => r.positionId === pos.id).length
+    const max = effectiveMaximum(pos.maxCount, minimums.get(pos.id)?.min ?? pos.minCount)
+    if (max != null && filled >= max) {
+      unfilled.push({
+        positionId: pos.id,
+        positionName: pos.name,
+        teamName: pos.teamName,
+        reason: describe(`it already has its maximum of ${max}`),
       })
       givenUpReqs.add(key)
       return
@@ -429,11 +446,14 @@ export function autoSchedule(
       .sort(
         (a, b) =>
           (depths.get(a.targetPositionId) ?? 0) - (depths.get(b.targetPositionId) ?? 0) ||
+          // Two rules can name different people for a position with one place left:
+          // the Required one gets it.
+          Number(b.rule.strength === 'hard') - Number(a.rule.strength === 'hard') ||
           a.rule.id.localeCompare(b.rule.id) ||
           a.personId.localeCompare(b.personId),
       )
     if (openReq.length > 0) {
-      fillPersonRequirement(openReq[0])
+      fillPersonRequirement(openReq[0], minimums)
       continue
     }
 

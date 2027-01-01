@@ -239,6 +239,46 @@ describe('checkCoverage', () => {
     expect(checkCoverage(s).some((r) => r.code === 'MANDATORY_UNFILLED')).toBe(false)
   })
 
+  it('warns when a position goes over its maximum, and only then', () => {
+    const withPeople = (ids: string[], overrides: Partial<ServiceState> = {}) =>
+      checkCoverage(
+        state({
+          positions: [position({ id: 'pos-1', name: 'Keys', minCount: 1, maxCount: 2 })],
+          assignments: ids.map((id) => assign(id, 'pos-1')),
+          people: ids.map((id) => person({ id })),
+          ...overrides,
+        }),
+      )
+    expect(withPeople(['a', 'b'])).toEqual([])
+    expect(withPeople(['a', 'b', 'c'])).toMatchObject([
+      { code: 'OVER_MAXIMUM', severity: 'warning', positionId: 'pos-1' },
+    ])
+    // Someone who declined isn't serving.
+    expect(
+      withPeople(['a', 'b'], {
+        assignments: [
+          assign('a', 'pos-1'),
+          assign('b', 'pos-1'),
+          assign('c', 'pos-1', { status: 'declined' }),
+        ],
+      }),
+    ).toEqual([])
+    // A minimum raised above the maximum for this plan lifts it.
+    const raised = { planMinOverrides: new Map([['pos-1', 3]]) }
+    expect(withPeople(['a', 'b', 'c'], raised)).toEqual([])
+    expect(withPeople(['a', 'b', 'c', 'd'], raised)).toMatchObject([{ code: 'OVER_MAXIMUM' }])
+  })
+
+  it('has no maximum unless the position sets one', () => {
+    const ids = ['a', 'b', 'c', 'd']
+    const s = state({
+      positions: [position({ id: 'pos-1' })],
+      assignments: ids.map((id) => assign(id, 'pos-1')),
+      people: ids.map((id) => person({ id })),
+    })
+    expect(checkCoverage(s)).toEqual([])
+  })
+
   it('requires a qualified person when the position needs the level', () => {
     const onlyTrainee = state({
       positions: [position({ id: 'pos-1', minCount: 1, requiresLevel: 'qualified' })],

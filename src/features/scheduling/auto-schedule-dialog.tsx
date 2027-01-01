@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import { CircleSlash, Loader2, Sparkles } from 'lucide-react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
@@ -66,12 +66,16 @@ export function SuggestRosterButton({
   const [result, setResult] = useState<EngineResult | null>(null)
   // Keys of the suggestions the admin has ticked to accept.
   const [selected, setSelected] = useState<Set<string>>(new Set())
+  // One press adds them once: `isPending` only disables the button a moment after
+  // the press, and it is enabled again while the dialog closes.
+  const applied = useRef(false)
 
   function run() {
     const r = engine.suggest(excludeTeamIds ? { excludeTeamIds } : undefined)
     setResult(r)
     // Default to accepting everything — unticking is the exception.
     setSelected(new Set(r.suggestions.map(suggestionKey)))
+    applied.current = false
     setOpen(true)
   }
 
@@ -114,14 +118,18 @@ export function SuggestRosterButton({
 
   function applySelected() {
     const chosen = suggestions.filter((s) => selected.has(suggestionKey(s)))
-    if (chosen.length === 0) return
+    if (chosen.length === 0 || applied.current) return
+    applied.current = true
     const n = chosen.length
     engine.apply.mutate(chosen, {
       onSuccess: () => {
         toast.success(`Added ${n} ${n === 1 ? 'person' : 'people'} to the plan`)
         setOpen(false)
       },
-      onError: (e) => toast.error(e.message),
+      onError: (e) => {
+        applied.current = false
+        toast.error(e.message)
+      },
     })
   }
 

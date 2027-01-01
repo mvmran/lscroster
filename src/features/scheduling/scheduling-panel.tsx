@@ -382,38 +382,45 @@ function PositionMinCount({
   planId,
   position,
   effective,
+  loading,
 }: {
   planId: string
   position: Position
   /** Resolved minimum with provenance — shows when a rule set the number. */
   effective?: EffectiveMinimum
+  /** The rules behind `effective` are still loading. */
+  loading: boolean
 }) {
-  const stepper = usePlanMinStepper(planId, position, effective)
-  const { value, ruleSet } = stepper
+  const stepper = usePlanMinStepper(planId, position, effective, loading)
+  const { value, ruleSet, ready } = stepper
+  const failedHint = stepper.failed
+    ? "Couldn't load the minimum — reload the page to change it"
+    : undefined
   const set = (next: number) => stepper.set(next, (e) => toast.error(e.message))
 
   return (
     <div
       className="flex items-center gap-0.5 rounded-md border px-1.5 py-0.5"
       title={
-        ruleSet?.rule
+        failedHint ??
+        (ruleSet?.rule
           ? `Set by rule "${ruleSet.rule.name}". Changing it here overrides the rule for this plan only.`
-          : 'Minimum people required for this position'
+          : 'Minimum people required for this position')
       }
     >
       <span className="text-muted-foreground mr-0.5 text-xs">Min</span>
       <span
         className="inline-flex shrink-0"
-        title={value <= 0 ? 'This position is already optional' : undefined}
+        title={ready && value <= 0 ? 'This position is already optional' : undefined}
       >
         <Button
           variant="ghost"
           size="icon"
           className="size-6"
-          disabled={value <= 0 || stepper.isPending}
+          disabled={!ready || value <= 0 || stepper.isPending}
           onClick={() => set(value - 1)}
           aria-label={`Decrease minimum for ${position.name}`}
-          title="One less person needed here"
+          title={failedHint ?? 'One less person needed here'}
         >
           <Minus className="size-3.5" />
         </Button>
@@ -426,16 +433,16 @@ function PositionMinCount({
         }
         aria-live="polite"
       >
-        {value}
+        {ready ? value : '–'}
       </span>
       <Button
         variant="ghost"
         size="icon"
         className="size-6"
-        disabled={stepper.isPending}
+        disabled={!ready || stepper.isPending}
         onClick={() => set(value + 1)}
         aria-label={`Increase minimum for ${position.name}`}
-        title="One more person needed here"
+        title={failedHint ?? 'One more person needed here'}
       >
         <Plus className="size-3.5" />
       </Button>
@@ -874,6 +881,7 @@ export function SchedulingPanel({ plan }: { plan: PlanWithType }) {
                                 planId={plan.id}
                                 position={position}
                                 effective={requirements?.minimums.get(position.id)}
+                                loading={!requirements}
                               />
                               <Button
                                 variant="outline"

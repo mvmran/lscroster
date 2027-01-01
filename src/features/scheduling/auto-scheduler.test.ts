@@ -487,6 +487,58 @@ describe('person-identity rules in the engine (issue #113 extension)', () => {
     expect(byPos.get('keys')).toMatchObject({ personId: 'sharon', reason: 'Named in rule "Sam leads & plays"' })
   })
 
+  it("leaves a named person off a position that is already at its maximum", () => {
+    const res = autoSchedule(
+      samState({
+        positions: [
+          position({ id: 'wl', name: 'Worship Leader', minCount: 1 }),
+          position({ id: 'guitar', name: 'Guitar', minCount: 0 }),
+          position({ id: 'keys', name: 'Keys', minCount: 0, maxCount: 1 }),
+        ],
+        existingAssignments: [
+          { personId: 'sam', positionId: 'wl', teamId: 'team-1' },
+          { personId: 'tom', positionId: 'keys', teamId: 'team-1' },
+        ],
+        candidates: [
+          candidate({ id: 'sam', name: 'Sam Smith', eligibility: { wl: 'qualified', guitar: 'qualified' } }),
+          candidate({ id: 'sharon', name: 'Sharon Lee', eligibility: { keys: 'qualified' } }),
+          candidate({ id: 'tom', eligibility: { keys: 'qualified' } }),
+        ],
+      }),
+    )
+    expect(res.suggestions.map((s) => s.positionId)).toEqual(['guitar'])
+    expect(res.unfilled).toHaveLength(1)
+    expect(res.unfilled[0].reason).toContain('already has its maximum of 1')
+  })
+
+  it('gives the last place to the person a Required rule names, not a Preferred one', () => {
+    const wants = (id: string, strength: 'hard' | 'soft', personId: string) => ({
+      ...SAM_RULE,
+      id,
+      name: id,
+      strength,
+      effects: [{ kind: 'person', targetPositionId: 'keys', personId, personName: personId } as const],
+    })
+    const res = autoSchedule(
+      samState({
+        positions: [
+          position({ id: 'wl', name: 'Worship Leader', minCount: 1 }),
+          position({ id: 'keys', name: 'Keys', minCount: 0, maxCount: 1 }),
+        ],
+        // The Preferred rule's id sorts first.
+        rules: [wants('a-soft', 'soft', 'tom'), wants('b-hard', 'hard', 'sharon')],
+        existingAssignments: [{ personId: 'sam', positionId: 'wl', teamId: 'team-1' }],
+        candidates: [
+          candidate({ id: 'sam', eligibility: { wl: 'qualified' } }),
+          candidate({ id: 'sharon', eligibility: { keys: 'qualified' } }),
+          candidate({ id: 'tom', eligibility: { keys: 'qualified' } }),
+        ],
+      }),
+    )
+    expect(res.suggestions.map((s) => s.personId)).toEqual(['sharon'])
+    expect(res.unfilled[0].reason).toContain('"a-soft"')
+  })
+
   it('does not fire the package when someone else leads', () => {
     const res = autoSchedule(
       samState({

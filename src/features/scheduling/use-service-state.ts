@@ -90,9 +90,10 @@ export function useSchedulingRulesData(): SchedulingRulesData {
     conditionalRules.isPending ||
     ruleMutes.isPending
 
-  return {
-    isPending,
-    data: {
+  // One object until something in it changes: the validation and engine state
+  // built from it are memoised on it, and a new one each render rebuilt them all.
+  const data = useMemo(
+    () => ({
       teams: teams.data,
       positions: positions.data,
       members: members.data,
@@ -104,8 +105,23 @@ export function useSchedulingRulesData(): SchedulingRulesData {
       minCounts: minCounts.data,
       conditionalRules: conditionalRules.data,
       ruleMutes: ruleMutes.data,
-    },
-  }
+    }),
+    [
+      teams.data,
+      positions.data,
+      members.data,
+      blockouts.data,
+      prefs.data,
+      recurring.data,
+      pairings.data,
+      history.data,
+      minCounts.data,
+      conditionalRules.data,
+      ruleMutes.data,
+    ],
+  )
+
+  return { isPending, data }
 }
 
 /** The plan's conditional rules + muted set, mapped for the resolver. */
@@ -389,6 +405,7 @@ const POSITION_LEVEL_CODES = new Set([
   // Names a person, but one who *isn't on the plan* — badge the position.
   'CONDITIONAL_PERSON_MISSING',
   'NO_REQUIRED_LEVEL',
+  'OVER_MAXIMUM',
 ])
 
 const UNDERSTAFFED_CODES = new Set([
