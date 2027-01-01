@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { format } from 'date-fns'
 import { ArrowLeft, FileDown, Loader2, Printer } from 'lucide-react'
 import { Link, useParams } from 'react-router-dom'
+import { toast } from 'sonner'
 import { FullPageError } from '@/components/full-page-error'
 import { FullPageLoader } from '@/components/full-page-loader'
 import { Button } from '@/components/ui/button'
@@ -101,6 +102,8 @@ function DownloadPdfButton({
       doc.save(`run-sheet-${plan.date}.pdf`)
     } catch (error) {
       console.error('PDF generation failed:', error)
+      // Reload, as browsers remember a module that failed to load.
+      toast.error('Could not create the PDF. Reload the page and try again.')
     } finally {
       setGenerating(false)
     }

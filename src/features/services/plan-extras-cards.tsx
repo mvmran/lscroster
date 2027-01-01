@@ -450,7 +450,9 @@ export function PlanMediaCard({
         longLyrics,
       })
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : 'Could not create PDF')
+      console.error('PDF generation failed:', error)
+      // Reload, as browsers remember a module that failed to load.
+      toast.error('Could not create the PDF. Reload the page and try again.')
     } finally {
       setGenerating(false)
     }
