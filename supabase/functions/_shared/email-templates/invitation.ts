@@ -118,8 +118,9 @@ export function invitationEmail({
                   emailChanged
                     ? `Your email for <strong>${churchName}</strong> on LSCroster
                 has been changed to this address, and it's what you sign in
-                with from now on. Tap the button below to set a password. Your
-                rosters and teams are just as they were.`
+                with from now on. Tap the button below to set a password: you
+                won't get roster emails until you do. Your rosters and teams
+                are just as they were.`
                     : `You've been invited to join <strong>${churchName}</strong> on
                 LSCroster — the app we use to plan services and rosters.
                 Tap the button below to set your password and get started.`

@@ -52,19 +52,26 @@ export async function sendEmail({
   if (!creds) return { sent: false, reason: 'not_configured' }
 
   await rateLimit()
-  const response = await fetch('https://api.resend.com/emails', {
-    method: 'POST',
-    headers: {
-      Authorization: `Bearer ${creds.apiKey}`,
-      'Content-Type': 'application/json',
-    },
-    body: JSON.stringify({
-      from: `${fromName} <${creds.emailFrom}>`,
-      to,
-      subject,
-      html,
-    }),
-  })
+  // No connection is a failed send like any other: callers log it and carry on.
+  let response: Response
+  try {
+    response = await fetch('https://api.resend.com/emails', {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${creds.apiKey}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        from: `${fromName} <${creds.emailFrom}>`,
+        to,
+        subject,
+        html,
+      }),
+    })
+  } catch (error) {
+    console.error('Resend unreachable:', error)
+    return { sent: false, reason: 'provider_error', detail: 'could not reach Resend' }
+  }
 
   if (!response.ok) {
     const detail = await response.text()

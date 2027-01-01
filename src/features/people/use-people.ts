@@ -158,6 +158,8 @@ export interface AccountAccessResponse {
   hadLogin?: boolean
   /** change-email only: what became of the invitation to the new address. */
   invitation?: 'none' | 'sent' | 'failed' | 'not_configured'
+  /** change-email only: it went to this managing member, not the person. */
+  managerName?: string
 }
 
 /**
@@ -179,7 +181,8 @@ export function useAccountAccess() {
           }
         | { personId: string; action: 'change-email'; email: string },
     ) => invokeFunction<AccountAccessResponse>('account-access', vars),
-    onSuccess: (_data, vars) => {
+    // Settled, not success: an answer that never arrived may still have done it.
+    onSettled: (_data, _error, vars) => {
       queryClient.invalidateQueries({ queryKey: peopleKeys.all })
       queryClient.invalidateQueries({ queryKey: peopleKeys.detail(vars.personId) })
       // The managed invitation was dropped server-side — refresh so the button

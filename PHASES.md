@@ -221,7 +221,16 @@ docs only).
   `people_email_keeps_login` refuses any other write that would part them, an
   app still open on the old version included. New `change-email` action in
   `account-access`; the sending half of `invite` is now `_shared/invitations.ts`.
-- Upgrade: `db push`, then `functions deploy` (`account-access` and `invite`),
+- [x] **Review fixes (2027-01-01):** a person whose login moved is pending until
+  they set a password, and pending people get no roster emails (#126) — kept,
+  as the address may be a typo, but the dialog, both emails and the manual now
+  say so, and the dialog names anyone they manage. An email that can't be sent
+  after the change no longer reads as a failed change (`sendEmail` returns a
+  dropped connection as `provider_error`); the toast names the managing member
+  when the link went to them; someone with a login *and* a manager can have the
+  manager removed. Not done: a member can ask the auth server directly to change
+  their own login email; hosted projects confirm that from both inboxes.
+- Upgrade: `db push`, then `functions deploy` (all — `_shared/resend.ts` changed),
   before the new bundle. Logins already out of step are left alone; to fix one,
   clear the person's email, add it again and send an invitation.
 

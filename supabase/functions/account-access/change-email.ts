@@ -64,21 +64,29 @@ async function changeOther(p: ChangeEmailParams): Promise<Response> {
     return jsonResponse({ error: FAILED }, 500)
   }
 
-  // The change has happened: from here a failed email is reported, not an error.
+  // The change has happened: from here nothing may turn into an error, or the
+  // admin is told it failed. A failed email is reported as just that.
   const hadLogin = !!oldLoginEmail
   let invitation: 'none' | 'sent' | 'failed' | 'not_configured' = 'none'
+  let managerName: string | undefined
   if (person.status === 'active' && (hadLogin || pending)) {
-    const outcome = await sendInvitation(
-      admin,
-      { ...person, email, auth_user_id: null },
-      { emailChanged: hadLogin },
-    )
-    invitation = !outcome.ok ? 'failed' : outcome.emailSent ? 'sent' : 'not_configured'
+    try {
+      const outcome = await sendInvitation(
+        admin,
+        { ...person, email, auth_user_id: null },
+        { emailChanged: hadLogin },
+      )
+      invitation = !outcome.ok ? 'failed' : outcome.emailSent ? 'sent' : 'not_configured'
+      if (outcome.ok) managerName = outcome.managerName
+    } catch (error) {
+      console.error('invitation after email change failed:', error)
+      invitation = 'failed'
+    }
   }
   // An archived person couldn't sign in anyway, so there's nothing to tell them.
   if (hadLogin && person.status === 'active') await notifyOld(p, oldLoginEmail)
 
-  return jsonResponse({ ok: true, hadLogin, invitation })
+  return jsonResponse({ ok: true, hadLogin, invitation, managerName })
 }
 
 async function changeOwn(p: ChangeEmailParams): Promise<Response> {
@@ -133,16 +141,21 @@ async function changeOwn(p: ChangeEmailParams): Promise<Response> {
 
 /** Tell the address that can't sign in any more, in case it wasn't expected. */
 async function notifyOld(p: ChangeEmailParams, to: string): Promise<void> {
-  const { subject, html } = emailChangedEmail({
-    churchName: p.churchName,
-    recipientName: p.person.first_name,
-  })
-  const result = await sendEmail({ to, subject, html, fromName: p.fromName })
-  await logEmail(p.admin, {
-    to,
-    template: 'email-changed',
-    subject,
-    result,
-    personId: p.person.id,
-  })
+  try {
+    const { subject, html } = emailChangedEmail({
+      churchName: p.churchName,
+      recipientName: p.person.first_name,
+      passwordKept: p.isSelf,
+    })
+    const result = await sendEmail({ to, subject, html, fromName: p.fromName })
+    await logEmail(p.admin, {
+      to,
+      template: 'email-changed',
+      subject,
+      result,
+      personId: p.person.id,
+    })
+  } catch (error) {
+    console.error('email-changed notice failed:', error)
+  }
 }

@@ -22,8 +22,11 @@ export interface InvitablePerson {
 
 export type InviteOutcome =
   | { ok: false; status: number; error: string }
-  /** `inviteUrl` only when email isn't configured, to share by hand. */
-  | { ok: true; emailSent: boolean; inviteUrl?: string }
+  /**
+   * `inviteUrl` only when email isn't configured, to share by hand.
+   * `managerName` when it went to the managing member instead.
+   */
+  | { ok: true; emailSent: boolean; inviteUrl?: string; managerName?: string }
 
 export async function sendInvitation(
   admin: SupabaseClient,
@@ -129,6 +132,7 @@ export async function sendInvitation(
   }
   // Email isn't configured (e.g. local dev) — the invitation still exists, so
   // hand the link back for the admin to share manually.
-  if (!result.sent) return { ok: true, emailSent: false, inviteUrl }
-  return { ok: true, emailSent: true }
+  const managerName = manager?.first_name
+  if (!result.sent) return { ok: true, emailSent: false, inviteUrl, managerName }
+  return { ok: true, emailSent: true, managerName }
 }

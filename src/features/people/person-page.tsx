@@ -187,10 +187,14 @@ export function PersonPage() {
         email,
       })
       if (result.invitation === 'sent') {
-        toast.success(`Email changed. A link to set a password is on its way to ${email}`)
+        toast.success(
+          result.managerName
+            ? `Email changed. ${result.managerName} manages them, so has been sent a new link to confirm`
+            : `Email changed. A link to set a password is on its way to ${email}`,
+        )
       } else if (result.invitation === 'failed' || result.invitation === 'not_configured') {
         toast.warning(
-          'Email changed, but their invitation wasn’t emailed. Press Resend invitation to try again.',
+          'Email changed, but the invitation wasn’t emailed. Press Resend invitation to try again.',
           { duration: 10_000 },
         )
       }
@@ -519,7 +523,7 @@ export function PersonPage() {
             <CardTitle>Account &amp; access</CardTitle>
           </CardHeader>
           <CardContent className="flex flex-col gap-4">
-            {p.auth_user_id ? (
+            {p.auth_user_id && !p.managed_by_person_id ? (
               <p className="text-muted-foreground text-sm">
                 {p.status === 'inactive'
                   ? `${p.first_name} is archived — sign-in is disabled until reactivated.`
@@ -789,12 +793,19 @@ export function PersonPage() {
                   {p.first_name} will sign in with{' '}
                   <strong>{pendingEmailChange?.email.trim()}</strong> from now on.
                   {p.status === 'active'
-                    ? ' We’ll email a link there to set a password. Until they do, they can’t sign in: their current password stops working and they’re signed out everywhere.'
+                    ? ' We’ll email a link there to set a password. Until they do, they can’t sign in and won’t get roster emails: their current password stops working and they’re signed out everywhere.'
                     : ' They’re archived, so send an invitation when you reactivate them.'}{' '}
                   Rosters, teams and permissions stay as they are.
                 </>
               )}
             </AlertDialogDescription>
+            {!isSelf && p.status === 'active' && managesAnyone && (
+              <p className="text-sm font-medium">
+                {p.first_name} manages {formatList(managedNames)}. Until{' '}
+                {p.first_name} sets the password, nobody can answer for them, and
+                they get no roster emails unless they have their own.
+              </p>
+            )}
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>Cancel</AlertDialogCancel>

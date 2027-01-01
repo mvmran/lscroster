@@ -161,15 +161,17 @@ export function InviteControls({ person }: { person: Person }) {
           </Button>
         </div>
         <p className="text-muted-foreground text-sm">
-          {person.managed_accepted_at
-            ? `${managerName} manages this account.`
-            : pending
-              ? `Waiting for ${managerName} to confirm the invitation.`
-              : `Send an invitation so ${managerName} can confirm and start managing this account.`}
+          {person.auth_user_id
+            ? `${person.first_name} has their own sign-in too. Remove ${managerName} to change ${person.first_name}'s email.`
+            : person.managed_accepted_at
+              ? `${managerName} manages this account.`
+              : pending
+                ? `Waiting for ${managerName} to confirm the invitation.`
+                : `Send an invitation so ${managerName} can confirm and start managing this account.`}
         </p>
         {/* Once the managing member has confirmed (issue #93) the invitation is
             done — drop the Resend/Revoke buttons, they no longer apply. */}
-        {!person.managed_accepted_at && (
+        {!person.managed_accepted_at && !person.auth_user_id && (
           <div className="flex flex-wrap gap-2">
             <Button size="sm" onClick={send} disabled={sendInvite.isPending}>
               {sendInvite.isPending ? (
@@ -200,9 +202,10 @@ export function InviteControls({ person }: { person: Person }) {
               <AlertDialogTitle>Remove {managerName}?</AlertDialogTitle>
               <AlertDialogDescription>
                 {managerName} will no longer be able to view or respond on behalf
-                of {person.first_name}, and will be emailed about the change. The
-                account returns to pending — you can assign another member or send
-                an email invitation instead.
+                of {person.first_name}, and will be emailed about the change.{' '}
+                {person.auth_user_id
+                  ? `${person.first_name} keeps their own sign-in.`
+                  : 'The account returns to pending — you can assign another member or send an email invitation instead.'}
               </AlertDialogDescription>
             </AlertDialogHeader>
             <AlertDialogFooter>

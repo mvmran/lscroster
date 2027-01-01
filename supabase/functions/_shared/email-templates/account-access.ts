@@ -38,7 +38,10 @@ export function accessRevokedEmail(
 
 /** Sent to the old address when the email someone signs in with is changed. */
 export function emailChangedEmail(
-  p: AccessEmailParams,
+  p: AccessEmailParams & {
+    /** An admin's own change; anyone else sets a new password first. */
+    passwordKept: boolean
+  },
 ): { subject: string; html: string } {
   return {
     subject: `Your ${p.churchName} sign-in email has been changed`,
@@ -53,8 +56,13 @@ export function emailChangedEmail(
           Hi ${esc(p.recipientName)},
           <br /><br />
           The email you use for ${esc(p.churchName)}'s roster has been changed to
-          a different address. You can't sign in with this one any more, and
-          roster emails now go to the new one.
+          a different address, and you can't sign in with this one any more.
+          ${
+            p.passwordKept
+              ? 'Roster emails now go to the new one.'
+              : `Look for an email at the new one with a link to set a password:
+          roster emails start again there once you have.`
+          }
           <br /><br />
           If you didn't expect this, please contact ${esc(p.churchName)}.
         </td>

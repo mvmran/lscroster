@@ -665,11 +665,16 @@ changing it moves their sign-in too. Open the person → **Edit**, type the new
 address, press **Save** and confirm. Then:
 
 - the new address gets a link to set a password, and until they use it they
-  can't sign in — their old password stops working and they're signed out
-  everywhere;
+  can't sign in and **get no roster emails** — their old password stops working
+  and they're signed out everywhere;
 - the old address gets a short note that it can't be used to sign in any more;
-- roster emails go to the new address straight away, and their rosters, teams,
-  permissions and history stay as they are.
+- once they've set a password, roster emails go to the new address. Their
+  rosters, teams, permissions and history stay as they are throughout.
+
+If they're serving soon, ask them to set the password that day: their page says
+**Pending invite** until they have. Anyone they manage (§5.6) who has no email of
+their own gets no roster emails in the meantime either — the confirmation names
+them.
 
 If the new address was mistyped, change it again the same way. If the link
 didn't reach them, press **Resend invitation** on their page. Changing **your
