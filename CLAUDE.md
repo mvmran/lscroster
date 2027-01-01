@@ -157,7 +157,7 @@ production database that lacks its tables.
 4. TypeScript strict; no `any`; validate external input with Zod.
 5. Mobile-first responsiveness is mandatory — most members will open plans and respond to requests on their phones.
 6. Keep dependencies minimal; prefer the locked stack over adding libraries.
-7. Conventional commits (`feat:`, `fix:`, `chore:`, `db:`); small commits; **`npm run ci` must pass before pushing** — it is lint, typecheck, tests, the Edge Function check and tests, and build, in the order the workflow runs them. The two Edge Function steps need **Deno** installed locally (`supabase/functions` is Deno, outside tsconfig and eslint); four legacy functions are excluded from the check and listed with the reason in `scripts/check-edge-functions.mjs`.
+7. Conventional commits (`feat:`, `fix:`, `chore:`, `db:`); small commits; **`npm run ci` must pass before pushing** — it is lint, typecheck, tests, the Edge Function check and tests, and build, in the order the workflow runs them. The two Edge Function steps need **Deno** installed locally (`supabase/functions` is Deno, outside tsconfig and eslint); three legacy functions are excluded from the check and listed with the reason in `scripts/check-edge-functions.mjs`.
    Never run a formatter over existing files — the repo has no formatter and is not prettier-formatted, so a run rewrites
    thousands of lines for nothing. Match the house style by hand: single quotes, no semicolons, ~90 columns.
 8. Anything that would break an existing church instance on upgrade (renamed columns, changed email links) needs a migration path and a note in that issue's `PHASES.md` entry.

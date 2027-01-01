@@ -206,6 +206,25 @@ docs only).
 
 ---
 
+## A login follows the person's email — 2027-01-01 (20270101000000)
+- [x] An admin editing the email of someone who signs in changed only
+  `people.email`: rosters went to the new address while signing in and password
+  resets still used the old one, and nobody was told. Found by the user (a test
+  member on production; left as is).
+- [x] **Decided:** one rule for a test address swapped for a real one and for a
+  member asking. The old login goes and the new address is invited to set a
+  password, which proves the inbox and ends any password or session left behind.
+  An admin's **own** email moves with the password kept, so a typo can't lock
+  them out. A waiting invitation is re-sent to the new address; an archived
+  person's changes quietly.
+- [x] `change_person_email()` (service role only) changes both or neither;
+  `people_email_keeps_login` refuses any other write that would part them, an
+  app still open on the old version included. New `change-email` action in
+  `account-access`; the sending half of `invite` is now `_shared/invitations.ts`.
+- Upgrade: `db push`, then `functions deploy` (`account-access` and `invite`),
+  before the new bundle. Logins already out of step are left alone; to fix one,
+  clear the person's email, add it again and send an invitation.
+
 ## Post-Phase-4 enhancements (GitHub issues)
 
 Tracked as issues in `mvmran/lscroster` and shipped one at a time

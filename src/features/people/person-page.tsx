@@ -17,6 +17,7 @@ import { FullPageError } from '@/components/full-page-error'
 import { FullPageLoader } from '@/components/full-page-loader'
 import { demoLogin } from '@/lib/demo'
 import { STATUS_OUTLINE } from '@/lib/status'
+import { supabase } from '@/lib/supabase'
 import {
   AlertDialog,
   AlertDialogAction,
@@ -120,6 +121,9 @@ export function PersonPage() {
   // (issue #92), which revokes its sign-in and resets it to a fresh record.
   const [pendingEmailRemoval, setPendingEmailRemoval] =
     useState<PersonFormValues | null>(null)
+  // The same for changing it, which moves the sign-in to the new address.
+  const [pendingEmailChange, setPendingEmailChange] =
+    useState<PersonFormValues | null>(null)
   const fileInputRef = useRef<HTMLInputElement>(null)
   const photoUrl = usePhotoUrl(person.data?.photo_url)
 
@@ -154,7 +158,49 @@ export function PersonPage() {
       setPendingEmailRemoval(values)
       return
     }
+    // A change of address goes through account-access: it moves their sign-in,
+    // or sends a waiting invitation to the new address. Capitals don't count.
+    const changingEmail =
+      isAdmin &&
+      !!p.email &&
+      !!values.email.trim() &&
+      values.email.trim().toLowerCase() !== p.email.toLowerCase()
+    if (changingEmail && p.auth_user_id) {
+      setPendingEmailChange(values)
+      return
+    }
+    if (changingEmail) {
+      await changeEmail(values)
+      return
+    }
     await saveEdit(values)
+  }
+
+  async function changeEmail(values: PersonFormValues) {
+    setPendingEmailChange(null)
+    setEditError(null)
+    const email = values.email.trim()
+    try {
+      const result = await accountAccess.mutateAsync({
+        personId: p.id,
+        action: 'change-email',
+        email,
+      })
+      if (result.invitation === 'sent') {
+        toast.success(`Email changed. A link to set a password is on its way to ${email}`)
+      } else if (result.invitation === 'failed' || result.invitation === 'not_configured') {
+        toast.warning(
+          'Email changed, but their invitation wasn’t emailed. Press Resend invitation to try again.',
+          { duration: 10_000 },
+        )
+      }
+      // The header shows the session's email, which has just changed.
+      if (isSelf) await supabase.auth.refreshSession()
+      await saveEdit(values, { skipEmail: true })
+    } catch (error) {
+      setEditError(error instanceof Error ? error.message : 'Could not change email')
+      setEditOpen(true)
+    }
   }
 
   async function saveEdit(values: PersonFormValues, opts?: { skipEmail?: boolean }) {
@@ -170,7 +216,7 @@ export function PersonPage() {
       // locked, but drop it from the payload too so the DB guard never fires.
       delete update.role
     }
-    // The account-access function already cleared the email; don't re-send it.
+    // The account-access function already cleared or changed it; don't re-send.
     if (opts?.skipEmail) delete update.email
     try {
       await updatePerson.mutateAsync({ id: p.id, values: update })
@@ -717,6 +763,45 @@ export function PersonPage() {
               onClick={confirmEmailRemoval}
             >
               Remove email &amp; revoke access
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      <AlertDialog
+        open={!!pendingEmailChange}
+        onOpenChange={(open) => !open && setPendingEmailChange(null)}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>
+              Change {isSelf ? 'your' : `${p.first_name}'s`} sign-in email?
+            </AlertDialogTitle>
+            <AlertDialogDescription className="break-words">
+              {isSelf ? (
+                <>
+                  You&apos;ll sign in with{' '}
+                  <strong>{pendingEmailChange?.email.trim()}</strong> from now on.
+                  Your password stays the same.
+                </>
+              ) : (
+                <>
+                  {p.first_name} will sign in with{' '}
+                  <strong>{pendingEmailChange?.email.trim()}</strong> from now on.
+                  {p.status === 'active'
+                    ? ' We’ll email a link there to set a password. Until they do, they can’t sign in: their current password stops working and they’re signed out everywhere.'
+                    : ' They’re archived, so send an invitation when you reactivate them.'}{' '}
+                  Rosters, teams and permissions stay as they are.
+                </>
+              )}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={() => pendingEmailChange && changeEmail(pendingEmailChange)}
+            >
+              Change email
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

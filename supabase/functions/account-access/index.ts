@@ -1,8 +1,8 @@
-// Archives / reactivates a person, or clears the email of an existing account,
+// Archives / reactivates a person, or clears or changes the email of an account,
 // and emails the person about the resulting sign-in change (issues #91, #92).
 // Admin-only. The status triggers already ban/unban the auth account; clearing
 // an email additionally deletes the linked auth account so the person reverts to
-// a fresh, invitable record.
+// a fresh, invitable record. Changing one is change-email.ts.
 
 import { z } from 'npm:zod@4'
 import { getCallerPerson, serviceClient } from '../_shared/auth.ts'
@@ -14,11 +14,19 @@ import {
 } from '../_shared/email-templates/account-access.ts'
 import { logEmail } from '../_shared/email-log.ts'
 import { sendEmail } from '../_shared/resend.ts'
+import { changeEmail } from './change-email.ts'
 
-const schema = z.object({
-  personId: z.uuid(),
-  action: z.enum(['archive', 'reactivate', 'clear-email', 'detach-manager']),
-})
+const schema = z.union([
+  z.object({
+    personId: z.uuid(),
+    action: z.enum(['archive', 'reactivate', 'clear-email', 'detach-manager']),
+  }),
+  z.object({
+    personId: z.uuid(),
+    action: z.literal('change-email'),
+    email: z.email(),
+  }),
+])
 
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') {
@@ -42,7 +50,8 @@ Deno.serve(async (req) => {
   if (!parsed.success) return jsonResponse({ error: 'Invalid request' }, 400)
   const { personId, action } = parsed.data
 
-  if (personId === caller.id) {
+  // Their own email is the one thing here an admin may change for themselves.
+  if (personId === caller.id && action !== 'change-email') {
     return jsonResponse({ error: 'You cannot change your own access here' }, 400)
   }
 
@@ -61,6 +70,17 @@ Deno.serve(async (req) => {
     .maybeSingle()
   const churchName = church?.name ?? 'LSCroster'
   const fromName = church?.email_from_name ?? churchName
+
+  if (parsed.data.action === 'change-email') {
+    return await changeEmail({
+      admin: auditAdmin,
+      person,
+      isSelf: personId === caller.id,
+      email: parsed.data.email,
+      churchName,
+      fromName,
+    })
+  }
 
   // detach-manager: remove the managing member from this managed account, reset
   // it to a fresh pending state (drop any pending invitation), and email the

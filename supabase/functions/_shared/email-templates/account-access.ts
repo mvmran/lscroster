@@ -1,6 +1,7 @@
 // Account-access notices (issues #91 and #92): a person is told when their
 // sign-in access is revoked (account archived, or their email removed) or when
-// it is reinstated (account reactivated). Routed to the person's own address.
+// it is reinstated (account reactivated), and at their old address when an admin
+// changes the email they sign in with. Otherwise routed to the person's own address.
 
 import { esc, footer, wrapper } from './layout.ts'
 
@@ -29,6 +30,33 @@ export function accessRevokedEmail(
           so you can no longer log in.
           <br /><br />
           If you think this is a mistake, please contact ${esc(p.churchName)}.
+        </td>
+      </tr>
+      ${footer(p.churchName)}`),
+  }
+}
+
+/** Sent to the old address when the email someone signs in with is changed. */
+export function emailChangedEmail(
+  p: AccessEmailParams,
+): { subject: string; html: string } {
+  return {
+    subject: `Your ${p.churchName} sign-in email has been changed`,
+    html: wrapper(`
+      <tr>
+        <td style="font-size:20px;font-weight:700;color:#18181b;padding-bottom:16px;">
+          ${esc(p.churchName)}
+        </td>
+      </tr>
+      <tr>
+        <td style="font-size:15px;line-height:1.6;color:#3f3f46;">
+          Hi ${esc(p.recipientName)},
+          <br /><br />
+          The email you use for ${esc(p.churchName)}'s roster has been changed to
+          a different address. You can't sign in with this one any more, and
+          roster emails now go to the new one.
+          <br /><br />
+          If you didn't expect this, please contact ${esc(p.churchName)}.
         </td>
       </tr>
       ${footer(p.churchName)}`),

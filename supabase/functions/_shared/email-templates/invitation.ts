@@ -3,6 +3,8 @@ interface InvitationEmailParams {
   recipientName: string
   inviteUrl: string
   expiresInDays: number
+  /** They already had a login, and an admin moved it to this address. */
+  emailChanged?: boolean
 }
 
 interface ManagedInvitationEmailParams {
@@ -90,9 +92,12 @@ export function invitationEmail({
   recipientName,
   inviteUrl,
   expiresInDays,
+  emailChanged = false,
 }: InvitationEmailParams): { subject: string; html: string } {
   return {
-    subject: `You're invited to ${churchName} on LSCroster`,
+    subject: emailChanged
+      ? `Set your password for ${churchName} on LSCroster`
+      : `You're invited to ${churchName} on LSCroster`,
     html: `<!doctype html>
 <html>
   <body style="margin:0;padding:0;background-color:#f4f4f5;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;">
@@ -109,16 +114,23 @@ export function invitationEmail({
               <td style="font-size:15px;line-height:1.6;color:#3f3f46;">
                 Hi ${recipientName},
                 <br /><br />
-                You've been invited to join <strong>${churchName}</strong> on
+                ${
+                  emailChanged
+                    ? `Your email for <strong>${churchName}</strong> on LSCroster
+                has been changed to this address, and it's what you sign in
+                with from now on. Tap the button below to set a password. Your
+                rosters and teams are just as they were.`
+                    : `You've been invited to join <strong>${churchName}</strong> on
                 LSCroster — the app we use to plan services and rosters.
-                Tap the button below to set your password and get started.
+                Tap the button below to set your password and get started.`
+                }
               </td>
             </tr>
             <tr>
               <td align="center" style="padding:28px 0;">
                 <a href="${inviteUrl}"
                    style="display:inline-block;background-color:#18181b;color:#ffffff;text-decoration:none;font-size:15px;font-weight:600;padding:12px 28px;border-radius:8px;">
-                  Accept invitation
+                  ${emailChanged ? 'Set your password' : 'Accept invitation'}
                 </a>
               </td>
             </tr>
@@ -133,7 +145,7 @@ export function invitationEmail({
             <tr>
               <td style="padding-top:24px;font-size:12px;color:#a1a1aa;">
                 Sent by LSCroster on behalf of ${churchName}. If you weren't
-                expecting this invitation you can safely ignore it.
+                expecting ${emailChanged ? 'this email' : 'this invitation'} you can safely ignore it.
               </td>
             </tr>
           </table>

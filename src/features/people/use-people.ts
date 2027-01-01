@@ -152,25 +152,33 @@ export function usePeopleManagedBy(personId: string | undefined) {
   })
 }
 
+export interface AccountAccessResponse {
+  ok: boolean
+  /** change-email only: the person had a login, which has moved. */
+  hadLogin?: boolean
+  /** change-email only: what became of the invitation to the new address. */
+  invitation?: 'none' | 'sent' | 'failed' | 'not_configured'
+}
+
 /**
  * Archive, reactivate, clear the email of, or detach the managing member from an
  * account via the account-access Edge Function (issues #91/#92, #89 follow-up):
  * it makes the change AND emails the affected person (the account holder, or for
  * detach-manager the former manager), which the browser can't do. detach-manager
  * also clears any stale managed invitation so the record returns to a fresh
- * pending state.
+ * pending state. change-email moves the person's sign-in to the new address.
  */
 export function useAccountAccess() {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: (vars: {
-      personId: string
-      action: 'archive' | 'reactivate' | 'clear-email' | 'detach-manager'
-    }) =>
-      invokeFunction<{ ok: boolean }>('account-access', {
-        personId: vars.personId,
-        action: vars.action,
-      }),
+    mutationFn: (
+      vars:
+        | {
+            personId: string
+            action: 'archive' | 'reactivate' | 'clear-email' | 'detach-manager'
+          }
+        | { personId: string; action: 'change-email'; email: string },
+    ) => invokeFunction<AccountAccessResponse>('account-access', vars),
     onSuccess: (_data, vars) => {
       queryClient.invalidateQueries({ queryKey: peopleKeys.all })
       queryClient.invalidateQueries({ queryKey: peopleKeys.detail(vars.personId) })

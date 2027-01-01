@@ -2285,6 +2285,10 @@ export type Database = {
       can_schedule_team: { Args: { target_team_id: string }; Returns: boolean }
       can_see_all_plans: { Args: never; Returns: boolean }
       can_view_contact: { Args: { target: string }; Returns: boolean }
+      change_person_email: {
+        Args: { p_email: string; p_person: string }
+        Returns: string
+      }
       create_plans: {
         Args: {
           p_dates: string[]

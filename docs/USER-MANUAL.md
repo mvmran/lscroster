@@ -397,7 +397,7 @@ there.
 ## 3.4 Your profile and photo
 
 Open your profile from the account button at the top right → **My profile**.
-Press **Edit** to change your name, email, phone and birthday. To add or change
+Press **Edit** to change your name, phone and birthday. To add or change
 your photo, press the camera button on your picture and choose an image (under
 5 MB). Your profile also shows:
 
@@ -407,9 +407,9 @@ your photo, press the camera button on your picture and choose an image (under
 - **Email preferences** — which emails you receive (§10.5);
 - **Team access** and **Permissions** — any extra access you've been given.
 
-> **Warning** — If you remove the email address from an account that can sign
-> in, its sign-in is revoked. Ask an admin before changing your email to a
-> different address.
+> **Note** — Your email is also what you sign in with, so only an admin can
+> change it. Ask one if yours changes: you'll get a link at the new address to
+> set a password, and your rosters stay as they are (§5.4).
 
 ## 3.5 A quick tour of the home screen
 
@@ -647,8 +647,9 @@ the invitation may have gone out, so check their page before sending again. If
 email isn't set up yet, the links are shown for you to copy and share.
 
 **Resend invitation** sends a fresh link; **Revoke** cancels an invitation so the
-emailed link stops working. Changing someone's email also cancels their
-invitation — send a new one to the new address.
+emailed link stops working. If you change the email of someone who hasn't
+accepted yet, the old link stops working and a new invitation goes to the new
+address.
 
 > **Tip** — If email isn't set up on your church's copy yet, LSCroster shows
 > the invitation link for you to copy and send yourself.
@@ -658,6 +659,24 @@ invitation — send a new one to the new address.
 Anyone can edit their own details and photo (§3.4). Admins can edit anyone's,
 and a managing member can edit the details of the people they manage. Open the
 person → **Edit**. Photos must be an image file under 5 MB.
+
+**Changing someone's email (admins).** A person signs in with their email, so
+changing it moves their sign-in too. Open the person → **Edit**, type the new
+address, press **Save** and confirm. Then:
+
+- the new address gets a link to set a password, and until they use it they
+  can't sign in — their old password stops working and they're signed out
+  everywhere;
+- the old address gets a short note that it can't be used to sign in any more;
+- roster emails go to the new address straight away, and their rosters, teams,
+  permissions and history stay as they are.
+
+If the new address was mistyped, change it again the same way. If the link
+didn't reach them, press **Resend invitation** on their page. Changing **your
+own** email as an admin keeps your password and your sign-in.
+
+> **Warning** — Clearing the email instead, and leaving it blank, removes their
+> sign-in altogether.
 
 ## 5.5 Roles, permissions and team access
 
@@ -1457,7 +1476,7 @@ with a managing member who has one — aren't emailed.
 - **Invitation** — a link to set your password. Expires after 7 days (§3.1).
 - **Password reset** — sent when you press *Forgot password?* (§3.2).
 - **Access changes** — if your sign-in is revoked (for example, your email is
-  removed) or a managing member is added or removed, the people affected are told
+  removed), your sign-in email is changed, or a managing member is added or removed, the people affected are told
   by email.
 
 These emails can't be switched off.

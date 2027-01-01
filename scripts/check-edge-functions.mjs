@@ -31,7 +31,6 @@ const FUNCTIONS = join(ROOT, 'supabase/functions')
  */
 const EXCLUDED = new Set([
   'accept-invitation/index.ts', // 1 error
-  'invite/index.ts', // 2 errors
   'respond-to-request/index.ts', // 10 errors
   'send-requests/index.ts', // 2 errors
 ])
