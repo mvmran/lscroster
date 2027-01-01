@@ -30,6 +30,19 @@ describe('isRecentRecovery', () => {
     expect(isRecentRecovery(token({ amr: [{ method: 'otp', timestamp: old }] }), NOW)).toBe(false)
   })
 
+  // The app never hands over an expired session, so a token that looks expired
+  // means the device's clock is ahead.
+  it('accepts a fresh reset link on a phone whose clock is hours fast', () => {
+    const fresh = { iat: NOW, exp: NOW + 3600, amr: [{ method: 'otp', timestamp: NOW - 5 }] }
+    expect(isRecentRecovery(token(fresh), NOW + 2 * 3600)).toBe(true)
+  })
+
+  it('still refuses an old reset session on a fast clock, and on a right one', () => {
+    const stale = { iat: NOW, exp: NOW + 3600, amr: [{ method: 'otp', timestamp: NOW - 7200 }] }
+    expect(isRecentRecovery(token(stale), NOW + 2 * 3600)).toBe(false)
+    expect(isRecentRecovery(token(stale), NOW + 60)).toBe(false)
+  })
+
   it('refuses the timeless string form of amr, but still reads object entries beside it', () => {
     expect(isRecentRecovery(token({ amr: ['otp'] }), NOW)).toBe(false)
     expect(

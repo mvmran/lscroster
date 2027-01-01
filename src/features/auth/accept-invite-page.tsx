@@ -95,7 +95,13 @@ export function AcceptInvitePage() {
       email: data.email,
       password: values.password,
     })
-    navigate(signInError ? '/signin' : '/', { replace: true })
+    // The account exists and the invitation is used, so a failed sign-in must not
+    // look like a failed invitation.
+    if (signInError) {
+      navigate('/signin', { replace: true, state: { newAccountEmail: data.email } })
+    } else {
+      navigate('/', { replace: true })
+    }
   }
 
   const { errors, isSubmitting } = form.formState

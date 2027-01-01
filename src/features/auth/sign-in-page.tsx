@@ -35,15 +35,22 @@ export function SignInPage() {
   const navigate = useNavigate()
   const location = useLocation()
   const [serverError, setServerError] = useState<string | null>(null)
+  // Set by the invitation page when the account was made but signing in failed.
+  const newAccountEmail = (location.state as { newAccountEmail?: string } | null)
+    ?.newAccountEmail
 
   const form = useForm<SignInValues>({
     resolver: zodResolver(signInSchema),
-    defaultValues: { email: '', password: '' },
+    defaultValues: { email: newAccountEmail ?? '', password: '' },
   })
 
   if (loading || settings.isPending) return <FullPageLoader />
   if (settings.data === null) return <Navigate to="/setup" replace />
-  if (session) {
+  // Someone else signed in on this browser isn't who the new account is for, so
+  // show the form rather than send them on to that person's Home.
+  const signedInAsOther =
+    !!newAccountEmail && session?.user.email?.toLowerCase() !== newAccountEmail.toLowerCase()
+  if (session && !signedInAsOther) {
     const from = (location.state as { from?: { pathname: string } } | null)
       ?.from?.pathname
     return <Navigate to={from ?? '/'} replace />
@@ -128,6 +135,12 @@ export function SignInPage() {
               className="flex flex-col gap-4"
               noValidate
             >
+              {newAccountEmail && (
+                <p role="status" className="bg-muted rounded-md px-3 py-2 text-sm">
+                  Your account is ready, but we couldn&apos;t sign you in just now. Sign
+                  in with the password you just chose.
+                </p>
+              )}
               <div className="flex flex-col gap-2">
                 <Label htmlFor="email">Email</Label>
                 <Input
