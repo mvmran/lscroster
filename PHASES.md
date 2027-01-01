@@ -264,6 +264,15 @@ docs only).
   form; "Email" stays on the People list and the sign-in page.
 - Upgrade: `db push`, then `functions deploy` (all), before the new bundle.
 
+## Demo site: coordinator or member — 2027-01-01
+- [x] The demo's sign-in page offers two shared logins (user's request): Ava the
+  coordinator, as before, and Grace, a member serving in Worship and Hospitality
+  with **Viewer** access to Media. The coming Sunday has Grace on Keys; the draft
+  after it has an unanswered Hospitality request, put back by each reset.
+- [x] `VITE_DEMO_MEMBER_EMAIL` names the second login; it shares the demo
+  password. Grace's extras are in `demo.reset()`, not the seed, which other
+  churches load. Nothing changes on a real church's instance.
+
 ## Post-Phase-4 enhancements (GitHub issues)
 
 Tracked as issues in `mvmran/lscroster` and shipped one at a time

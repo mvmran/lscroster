@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { zodResolver } from '@hookform/resolvers/zod'
-import { Church, Loader2 } from 'lucide-react'
+import { ChevronRight, Church, Loader2 } from 'lucide-react'
 import { useForm } from 'react-hook-form'
 import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom'
 import { z } from 'zod'
@@ -19,7 +19,7 @@ import { Label } from '@/components/ui/label'
 import { useAuth } from '@/features/auth/use-auth'
 import { ChurchLogo } from '@/features/settings/church-logo'
 import { useChurchSettings } from '@/features/settings/use-church-settings'
-import { demoLogin } from '@/lib/demo'
+import { demoLogin, demoMemberLogin } from '@/lib/demo'
 import { supabase } from '@/lib/supabase'
 
 const signInSchema = z.object({
@@ -38,7 +38,7 @@ export function SignInPage() {
 
   const form = useForm<SignInValues>({
     resolver: zodResolver(signInSchema),
-    defaultValues: demoLogin ?? { email: '', password: '' },
+    defaultValues: { email: '', password: '' },
   })
 
   if (loading || settings.isPending) return <FullPageLoader />
@@ -69,6 +69,13 @@ export function SignInPage() {
 
   const { errors, isSubmitting } = form.formState
 
+  /** Demo site only: the same sign-in, with one of its shared logins. */
+  function signInAs(login: SignInValues | null) {
+    if (!login) return
+    form.reset(login)
+    void form.handleSubmit(onSubmit)()
+  }
+
   return (
     <div className="bg-muted/40 flex min-h-svh items-center justify-center p-4">
       <Card className="w-full max-w-sm">
@@ -89,23 +96,31 @@ export function SignInPage() {
           {demoLogin ? (
             <div className="flex flex-col gap-4">
               <p className="text-muted-foreground text-sm">
-                Look around as Ava, who coordinates a made-up church: plan a
-                service, roster the teams, open the songs. It&apos;s shared with
-                other visitors and resets overnight, so please don&apos;t enter
-                real people&apos;s details.
+                Look around a made-up church. It&apos;s shared with other visitors and
+                resets overnight, so please don&apos;t enter real people&apos;s details.
               </p>
               {serverError && (
                 <p className="text-destructive text-sm">{serverError}</p>
               )}
-              <Button
-                size="lg"
-                className="w-full"
+              <DemoChoice
+                title="Open as a coordinator"
+                description="Ava plans services, rosters the teams and looks after the songs."
                 disabled={isSubmitting}
-                onClick={form.handleSubmit(onSubmit)}
-              >
-                {isSubmitting && <Loader2 className="size-4 animate-spin" />}
-                Open the demo
-              </Button>
+                onClick={() => signInAs(demoLogin)}
+              />
+              {demoMemberLogin && (
+                <>
+                  <DemoChoice
+                    title="Open as a member"
+                    description="Grace serves in Worship and Hospitality: see the roster and answer requests."
+                    disabled={isSubmitting}
+                    onClick={() => signInAs(demoMemberLogin)}
+                  />
+                  <p className="text-muted-foreground text-center text-xs">
+                    To swap, sign out from the button at the top right.
+                  </p>
+                </>
+              )}
             </div>
           ) : (
             <form
@@ -161,5 +176,32 @@ export function SignInPage() {
         </CardContent>
       </Card>
     </div>
+  )
+}
+
+function DemoChoice({
+  title,
+  description,
+  disabled,
+  onClick,
+}: {
+  title: string
+  description: string
+  disabled: boolean
+  onClick: () => void
+}) {
+  return (
+    <Button
+      variant="outline"
+      className="h-auto w-full justify-between gap-3 px-4 py-3 text-left whitespace-normal"
+      disabled={disabled}
+      onClick={onClick}
+    >
+      <span className="flex flex-col gap-1">
+        <span className="font-medium">{title}</span>
+        <span className="text-muted-foreground text-sm font-normal">{description}</span>
+      </span>
+      <ChevronRight className="text-muted-foreground size-4" />
+    </Button>
   )
 }

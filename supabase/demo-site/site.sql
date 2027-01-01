@@ -18,8 +18,9 @@ begin
     and exists (select 1 from public.people where id::text not like '0de00%') then
     raise exception 'This database has real people in it. Not a demo project.';
   end if;
-  if not exists (select 1 from auth.users where email = 'demo@example.com') then
-    raise exception 'Create the demo@example.com login first (docs/DEMO-SITE.md).';
+  if (select count(*) from auth.users
+      where email in ('demo@example.com', 'member@example.com')) < 2 then
+    raise exception 'Create the demo@example.com and member@example.com logins first (docs/DEMO-SITE.md).';
   end if;
 end $guard$;
 
@@ -27,7 +28,21 @@ end $guard$;
 create schema if not exists demo;
 revoke all on schema demo from public, anon, authenticated;
 
--- Everyone holds the same login, so nobody may change it for the rest.
+-- The two shared logins, and who in the seed each one is.
+create or replace function demo.logins()
+returns table (email text, person_id uuid)
+language sql
+immutable
+set search_path = ''
+as $$
+  values
+    -- Ava, coordinator
+    ('demo@example.com', '0de00001-0000-4000-8000-000000000001'::uuid),
+    -- Grace, member
+    ('member@example.com', '0de00001-0000-4000-8000-000000000003'::uuid);
+$$;
+
+-- Visitors share these logins, so nobody may change one for the rest.
 create or replace function demo.protect_login()
 returns trigger
 language plpgsql
@@ -38,7 +53,7 @@ begin
     or new.email_change is distinct from old.email_change
     or new.encrypted_password is distinct from old.encrypted_password
     or new.raw_user_meta_data is distinct from old.raw_user_meta_data then
-    raise exception 'The demo login cannot be changed';
+    raise exception 'The demo logins cannot be changed';
   end if;
   return new;
 end;
@@ -256,13 +271,17 @@ set search_path = public
 set timezone = 'Australia/Sydney'
 as $reset$
 declare
-  v_login uuid;
+  v_logins uuid[];
   v_tables text;
 begin
   -- Lifts the limits for this function's own writes.
   perform set_config('demo.resetting', 'on', true);
 
-  select id into strict v_login from auth.users where email = 'demo@example.com';
+  select array_agg(u.id) into v_logins
+  from auth.users u join demo.logins() l on l.email = u.email;
+  if cardinality(v_logins) is distinct from (select count(*)::int from demo.logins()) then
+    raise exception 'A demo login is missing (docs/DEMO-SITE.md).';
+  end if;
 
   select string_agg(format('public.%I', c.relname), ', ') into v_tables
   from pg_class c
@@ -274,9 +293,32 @@ begin
 
   -- @@DEMO_DATA@@
 
-  update public.people
-  set auth_user_id = v_login, email = 'demo@example.com'
-  where id = '0de00001-0000-4000-8000-000000000001';
+  update public.people p
+  set auth_user_id = u.id, email = u.email
+  from demo.logins() l join auth.users u on u.email = l.email
+  where p.id = l.person_id;
+
+  -- Grace is on Worship in the seed, and plays this coming Sunday. Hospitality
+  -- as well, with a request to answer for the Sunday after, and a look at the
+  -- Media roster. Here, not in the seed: other churches load that one.
+  insert into public.team_members (id, team_id, person_id)
+  values ('0de00007-0000-4000-8000-000000000303',
+          '0de00002-0000-4000-8000-000000000003',
+          '0de00001-0000-4000-8000-000000000003');
+  insert into public.team_member_positions (team_member_id, position_id, proficiency)
+  values ('0de00007-0000-4000-8000-000000000303',
+          '0de00003-0000-4000-8000-00000000000c', 'qualified');
+  -- notified_at: a request shows only once it has been sent.
+  insert into public.plan_assignments
+    (id, plan_id, person_id, team_id, position_id, status, notified_at)
+  values ('0de0000a-0000-4000-8000-000000000304',
+          '0de00006-0000-4000-8000-000000000003',
+          '0de00001-0000-4000-8000-000000000003',
+          '0de00002-0000-4000-8000-000000000003',
+          '0de00003-0000-4000-8000-00000000000c', 'pending', now());
+  insert into public.team_grants (team_id, person_id, access)
+  values ('0de00002-0000-4000-8000-000000000002',
+          '0de00001-0000-4000-8000-000000000003', 'viewer');
 
   update public.song_arrangements a
   set reference_urls = array[l.url]
@@ -291,10 +333,10 @@ begin
   from storage.objects o
   where o.bucket_id = 'notices' and o.name = 'user-manual.pdf';
 
-  delete from auth.mfa_factors where user_id = v_login;
+  delete from auth.mfa_factors where user_id = any (v_logins);
   -- Every visit leaves a session behind, which counts towards the size limit.
   delete from auth.sessions
-  where user_id = v_login and created_at < now() - interval '2 days';
+  where user_id = any (v_logins) and created_at < now() - interval '2 days';
   delete from public.audit_log;
 
   perform set_config('demo.resetting', 'off', true);

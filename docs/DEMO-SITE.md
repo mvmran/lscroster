@@ -6,11 +6,13 @@ to click around with sample data, use Step 11 of [SETUP.md](SETUP.md).
 The demo is an ordinary LSCroster instance on its **own** Supabase project and
 its own Vercel project, with four differences:
 
-- **One-tap sign-in.** `VITE_DEMO_EMAIL` and `VITE_DEMO_PASSWORD` replace the
-  sign-in form with an "Open the demo" button and show a banner on every page.
-  Both are readable in the bundle, so never set them on a real church's copy.
-- **Lockdown.** Visitors share one coordinator login. A trigger stops anyone
-  changing its email or password, storage takes no uploads, the notice board can't
+- **One-tap sign-in.** `VITE_DEMO_EMAIL`, `VITE_DEMO_MEMBER_EMAIL` and
+  `VITE_DEMO_PASSWORD` replace the sign-in form with two buttons, "Open as a
+  coordinator" (Ava) and "Open as a member" (Grace, who serves in Worship and
+  Hospitality and can view Media), and show a banner on every page. All are
+  readable in the bundle, so never set them on a real church's copy.
+- **Lockdown.** Visitors share those two logins. A trigger stops anyone
+  changing their email or password, storage takes no uploads, the notice board can't
   be changed, and songs take no reference links except the ones listed in
   `demo.song_links()` in `supabase/demo-site/site.sql`.
 - **Limits.** Until the next reset, the database refuses more than 400 people,
@@ -43,8 +45,8 @@ checkout stays linked to the live one.
    and `npx supabase functions deploy`, as in SETUP.md Steps 2–4. Skip the
    secrets, the Vault values and the first-run wizard.
 2. Turn off "Allow new users to sign up" (SETUP.md Step 8).
-3. In **Authentication → Users**, add `demo@example.com` with a password used
-   nowhere else, and auto-confirm it.
+3. In **Authentication → Users**, add `demo@example.com` and `member@example.com`,
+   both with the same password, used nowhere else, and auto-confirm them.
 4. Load the lockdown, the reset and the data:
 
    ```bash
@@ -58,8 +60,8 @@ checkout stays linked to the live one.
    to the `notices` bucket (**Storage** in the dashboard), then reset the demo.
    Every reset puts the notice back. To replace the manual later, upload over it.
 6. Create a second Vercel project from the same repository, with
-   `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`, `VITE_DEMO_EMAIL` and
-   `VITE_DEMO_PASSWORD`.
+   `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`, `VITE_DEMO_EMAIL`,
+   `VITE_DEMO_MEMBER_EMAIL` and `VITE_DEMO_PASSWORD`.
    Vercel asks you to confirm the password is public (type **Config**); it is.
 7. Add the domain in the Vercel project. With both `example.org` and
    `www.example.org`, let one redirect to the other, as a sign-in on one address
