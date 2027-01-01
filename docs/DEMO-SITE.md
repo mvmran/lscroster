@@ -76,6 +76,11 @@ too, before the push. After changing the demo seed or the limits, or adding
 a table, repeat step 4: it reloads the demo church and puts the limits on every
 table.
 
+To add another login to a running demo, first run
+`drop trigger demo_protect_login on auth.users`: it refuses the change the auth
+server makes while creating one. Then create the login and repeat step 4, which
+puts the trigger back.
+
 To reset it straight away:
 
 ```bash
