@@ -55,8 +55,8 @@ Church-specific configuration (name, logo, timezone, email sender) lives in a si
 /scripts          # backup.sh / restore.sh (docs/BACKUPS.md), CI helper scripts
 ```
 
-Storage buckets (all private, served via signed URLs): `photos`,
-`song-attachments`, `plan-attachments`. Download a file with `startDownload()`
+Storage buckets: `photos`, `song-attachments`, `plan-attachments` and `notices` are
+private, served via signed URLs; `church-logo` is public. Download a file with `startDownload()`
 (`src/lib/download.ts`) on a URL signed with `download` — never `window.open`
 after an await, which iOS Safari blocks silently. A link opened straight from
 a tap (pre-signed, like the notice board) is fine.

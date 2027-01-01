@@ -81,8 +81,8 @@ like `abcdefghijklmnopqrst`.
 ## Step 3 — Create the database
 
 This applies every migration in `supabase/migrations/`, which builds every
-table, every row-level-security policy, the three private storage buckets and
-the hourly job that sends reminders. It is the only step that touches the
+table, every row-level-security policy, the storage buckets (private, except
+the church logo's) and the hourly job that sends reminders. It is the only step that touches the
 schema — you never create tables by hand.
 
 ```bash
@@ -113,9 +113,11 @@ npx supabase functions deploy
 ```
 
 That deploys all of them, using the JWT settings already recorded in
-`supabase/config.toml` (three functions are intentionally public: the first-run
-setup, the invitation-acceptance page and the emailed respond link, which
-authenticates with its own single-use token).
+`supabase/config.toml`. Six functions intentionally work without a sign-in: the
+first-run setup (it works once), accepting an invitation and answering an emailed
+request (each link carries its own token), asking for a password reset, the hourly
+reminders job (it checks `CRON_SECRET`) and the projection API (it checks an API
+key).
 
 ---
 
@@ -250,8 +252,9 @@ npx supabase db query --linked "select vault.create_secret('<long-random-string>
 ```
 
 That switches on three things, each of which you can retime or turn off from
-**Settings → Communications setup**: nudges for unanswered requests, reminders
-before a service, and a weekly roster-status digest for leaders.
+**Settings → Communications setup**: one follow-up for an unanswered request,
+reminders before a service, and a daily roster-status digest for admins and anyone
+with access to a team.
 
 Check the job is registered:
 

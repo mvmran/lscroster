@@ -22,7 +22,8 @@
     e.g. "**Who:** admins and coordinators". Roles are Member, Coordinator, Admin.
 
   The branded look (cover, header/footer bands, fonts) is applied when this file
-  is rendered — see the AUTHORING NOTES at the bottom.
+  is rendered by `npm run manual:pdf` — scripts/build-manual-pdf.mjs says what it
+  relies on in this file.
 -->
 
 <div align="center">
@@ -1519,13 +1520,13 @@ These emails can't be switched off.
 
 - **Scheduling request** — sent when the person rostering presses *Send
   requests* (or *Send email*). Contains the Accept and Decline buttons.
-- **Response reminder (nudge)** — a follow-up if you haven't answered, repeated
-  every few days (3 by default) until you do.
+- **Response reminder (nudge)** — one follow-up if you haven't answered
+  within a few days (3 by default).
 - **Service reminder** — sent to confirmed people a set number of days before
   the service (1 by default).
 - **Removed from a plan** — sent if you're taken off a plan after being asked.
 
-Your admin decides how many days apart the nudges are, how far ahead reminders
+Your admin decides how many days to wait before the nudge, how far ahead reminders
 go, and the hour of the day each is sent (in your church's time zone) — §14.1.
 
 ## 10.3 Published-plan and set-list emails
@@ -1543,7 +1544,7 @@ go, and the hour of the day each is sent (in your church's time zone) — §14.1
 
 ## 10.4 The roster-status digest
 
-A regular email to everyone with access to a team (Viewers, Schedulers,
+A daily email to everyone with access to a team (Viewers, Schedulers,
 Managers) and to admins, summarising how rostering is going for the next few
 weeks — which positions are filled, waiting on answers, or still empty — and
 naming the teams it covers. Your admin sets how many weeks ahead it covers (0
@@ -1976,7 +1977,7 @@ email send times use it.
 
 | Setting | Default | Notes |
 | --- | --- | --- |
-| Nudge unanswered requests | every 3 days | 0 turns nudges off. Choose the hour to send. |
+| Nudge unanswered requests | after 3 days | One follow-up per request. 0 turns nudges off. Choose the hour to send. |
 | Pre-service reminders | 1 day before | 0 turns reminders off. Choose the hour. |
 | Upcoming roster status | — | Weeks ahead the digest covers; 0 turns it off. Choose the hour. |
 | Send plan summary on publish | on | Emails everyone rostered when a plan is published. |
@@ -2225,93 +2226,7 @@ only for teams where the member has the right team access, below.
 This manual is written in Markdown and kept with LSCroster's source code, as
 `docs/USER-MANUAL.md`, so it's updated alongside the app. The screenshots come
 from a demonstration copy with sample data. It can be read on GitHub as it is,
-or turned into a PDF or web page (see the authoring notes at the end of the
-file).
+or turned into a PDF with `npm run manual:pdf`.
 
 To suggest a change or report something that's out of date, tell your church's
 LSCroster administrator, or open an issue on the LSCroster GitHub repository.
-
----
-
-<!--
-================================================================================
- AUTHORING NOTES — delete this whole block before publishing the manual.
-================================================================================
-
-EMBEDDING SCREENSHOTS IN MARKDOWN
----------------------------------
-Basic image (alt text in the brackets, path in the parentheses):
-
-    ![Home screen with this week's plan](screenshots/dashboard.png)
-
-• The path is RELATIVE TO THIS FILE. This file is docs/USER-MANUAL.md, so
-  `screenshots/dashboard.png` means docs/screenshots/dashboard.png, and
-  `screenshots/manual/x.png` means docs/screenshots/manual/x.png.
-• Always write alt text (the part in [ ]) — it's read aloud by screen readers and
-  shows if the image fails to load.
-
-Caption + controlled width — plain Markdown images can't be sized or captioned,
-so use a small HTML <figure> (works on GitHub and in most renderers):
-
-    <figure>
-      <img src="screenshots/plan.png" width="720"
-           alt="A published plan with the order of service and running clock">
-      <figcaption><em>Figure 6.3 — Building the order of service.</em></figcaption>
-    </figure>
-
-• width is in pixels; pick ~720 for a full screen, ~320 for a phone screenshot.
-
-Where the files live — the five shots shared with README/SETUP are in
-docs/screenshots/; manual-only shots go in docs/screenshots/manual/. Follow
-docs/screenshots/README.md: shoot from a demo-data instance in light mode, 2×
-pixel ratio, so no real person appears. Name files after what they show and keep
-each under ~300 kB. Mark a spot that needs a new shot with a "Screenshot wanted"
-comment; none are outstanding.
-
-How it renders:
-• GitHub / VS Code preview — shows the images inline; <figure> works.
-• PDF / web export — see "Producing the PDF" below.
-
-THE "GRAPHIC LOOK AND FEEL" (from the reference manual, adapted to LSCroster)
-----------------------------------------------------------------------------
-The reference manual's visual signature, element by element — reproduce these in
-the renderer (below), not in this Markdown:
-
-• Cover — dark (near-black) full-bleed page: a small-caps kicker ("USER MANUAL ·
-  GUIDE"), a very large wide-tracked bold product name, an accent-coloured
-  subtitle, thin horizontal rules, a centred hero graphic, and accent-coloured
-  metadata (version, date, church) low on the page.
-• Interior pages — white background with a DARK running header band (product
-  name in the accent colour on the left, "User Manual & Guide" in grey on the
-  right) and a DARK footer band (version · church · handles left, page number
-  right).
-• Tables are the workhorse — bordered two-column tables with a shaded header row
-  and roomy padding ("Term | Meaning", "If you want… | Go to", "Tab | Function").
-• Screenshots are floated figures with a caption line "Fig. N — …" underneath.
-• Structured prose uses bold inline-lead labels (**Who / When.** **Steps.** **You
-  should see.**) rather than many sub-headings.
-• Callout boxes — a tinted panel with a left accent border for a Tip/Warning.
-
-USE LSCROSTER'S OWN BRAND, not the reference's green. LSCroster's accent is its
-indigo/violet (the app's `--brand-hue`, 278 by default — see src/index.css).
-Swap the cover hero for the church logo, and use the indigo for the kicker,
-rules, header name, table header tint and callout border.
-
-PRODUCING THE PDF / WEB PAGE
-----------------------------
-The Markdown holds content + structure; scripts/build-manual-pdf.mjs applies the
-look above — dark cover, contents with page numbers, chapter openers, dark
-header/footer bands, the app's Geist face and indigo tokens:
-
-    npm run manual:pdf          # → manual-pdf/LSCroster-User-Manual.pdf (gitignored)
-    npm run manual:pdf -- out.pdf --cover=light --church="Grace Community Church"
-
-One-time setup: `npx playwright-core install chromium` (no sudo); the script
-says so if the browser is missing. Things the renderer relies on in this file:
-• `> **Note|Tip|Warning** — …` blockquotes become coloured callout panels.
-• `# N. Title` headings start a chapter page; `## N.N Title` and `## A. Title`
-  get an accent number. The hand-written Contents list is replaced by a
-  generated one, so keep it in step for GitHub readers only.
-• ✅ in tables becomes an accent dot and ✨ the app's sparkles icon — no
-  installed font draws either. Other symbols need a glyph in Geist or DejaVu.
--->

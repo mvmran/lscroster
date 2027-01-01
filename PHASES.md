@@ -1781,12 +1781,9 @@ known errors. Left alone: `projection-api` still logs requests with no valid
 key (bounded by the function invocation quota).
 **Upgrade note:** `functions deploy` (all functions) — no migration, no app
 change.
-- [ ] **Open — nudges are sent once, but the app says they repeat.** The
-  `reminders` job sends one nudge per request (`nudged_at is null`), yet
-  Settings → Communications ("Days between follow-up emails … until they do")
-  and USER-MANUAL §10.2 / §14.1 ("repeated every few days until you do",
-  "every 3 days") promise a repeat. Decide which is right — repeat the nudge,
-  or reword both to "one follow-up after N days".
+- [x] **Nudges are sent once, but the app said they repeat** — reworded, not
+  repeated (user, 2027-01-02): Settings and the manual say one follow-up after N
+  days. The docs also called the roster-status digest weekly; it goes out daily.
 
 (no migration) **Reset page needs a reset link; sign-out clears the cache**
 (2026-10-22, from a `/code-review high` of `src/features/auth`):
@@ -1872,10 +1869,8 @@ local database is already set up, so it redirects).
 Supabase dashboard's auth settings (`SETUP.md` Step 8, item 3); until then a
 borrowed signed-in session can still change the password through the API.
 The new bundle works with the setting on or off.
-- [ ] **Turn on "require current password" on Life Sanctuary's production
-  project.** Still off when checked 2026-10-25
-  (`security_update_password_require_current_password: false` in the
-  Management API's auth config); `docs/SETUP.md` Step 8 has the switch.
+- [x] **"Require current password" is on** for Life Sanctuary's production project
+  (checked 2027-01-02 in the Management API's auth config).
 - [x] **From the same review** (checked 2027-01-01): the fast-clock reset link and the
   silent accept-invite are fixed in the 2027-01-02 batch. Not a fault:
   `songDeleteAllowed` / `personDeleteAllowed` before settings load (`RequireAuth`
@@ -3062,7 +3057,7 @@ and rendering to PDF/HTML (Pandoc or a CSS file). Screenshots live in
   `reminders` cron function's 401 message became "Unauthorised" too.
   **Upgrade note:** an instance with its own projection client must expect
   `unauthorised`; `functions deploy projection-api reminders` before the push.
-- [ ] The user's review of the draft.
+- [x] The user's review of the draft (done 2027-01-02).
 - [x] **Screenshots** (2026-10-05): 13 new figures in `docs/screenshots/manual/`
   (the seven marked shots plus New plan, Publish with errors, the rule builder,
   Email preferences and both notice board cards) and `dashboard.png` re-shot with
@@ -3089,7 +3084,8 @@ and rendering to PDF/HTML (Pandoc or a CSS file). Screenshots live in
   **poppler-utils is no longer needed** (one npm devDependency in, one apt package
   out, the user's call). The build refuses to write a PDF with no link targets.
   Verified: 131/131 links resolve; contents numbers match the landing pages.
-- [ ] Drop the authoring notes once the content is final.
+- [x] Authoring notes dropped (2027-01-02); what the PDF build relies on in the
+  Markdown is now in `scripts/build-manual-pdf.mjs`.
 
 (no migration) **Hover tooltips everywhere else**, finishing the pass that began
 on Services/Matrix/Plan: the song page, then People, Scheduling, the rest of

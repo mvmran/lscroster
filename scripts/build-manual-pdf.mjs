@@ -14,6 +14,13 @@
 // first pass: Chromium records the page of every heading a link points at (and
 // the contents links to them all), then a second print fills the numbers in.
 //
+// What it relies on in the Markdown:
+//   - `> **Note|Tip|Warning** — …` blockquotes become coloured callout panels.
+//   - `# N. Title` starts a chapter page; `## N.N Title` and `## A. Title` get an
+//     accent number. The hand-written Contents is for GitHub readers only.
+//   - ✅ in tables becomes an accent dot and ✨ the app's sparkles icon — no
+//     installed font draws either. Other symbols need a glyph in Geist or DejaVu.
+//
 // One-time setup (no sudo): `npx playwright-core install chromium`. On a bare
 // Debian/Ubuntu box Chromium may also want its system libraries:
 // `sudo npx playwright-core install-deps chromium`.

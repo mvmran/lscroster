@@ -73,8 +73,8 @@ migrations first — [SETUP.md](docs/SETUP.md) walks through both halves in orde
 
 **Email**
 - Scheduling requests, nudges for silence, reminders before the service, a
-  publish notification (admins get a copy of every plan) and a weekly
-  roster-status digest for leaders, naming the teams it covers
+  publish notification (admins get a copy of every plan) and a daily
+  roster-status digest for admins and anyone with access to a team
 - A worship set-list email at publish time, laid out like the Word document your
   team already uses
 - Additional email addresses per person (a work address, a spouse), each sent its
