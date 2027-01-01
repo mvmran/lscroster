@@ -169,7 +169,7 @@ export function DeclineDialog({
 }
 
 export function MySchedulePage() {
-  const { data: me, isPending: mePending } = useCurrentPerson()
+  const { data: me, isPending: mePending, isError: meFailed, refetch } = useCurrentPerson()
   const { data: managed } = usePeopleManagedBy(me?.id)
   const personIds = useMemo(
     () => (me ? [me.id, ...(managed ?? []).map((m) => m.id)] : undefined),
@@ -208,7 +208,9 @@ export function MySchedulePage() {
     return map
   }, [me, managed])
 
-  const loading = mePending || isPending
+  // With no linked person there is nothing to fetch, and a query that never runs
+  // stays pending for good.
+  const loading = mePending || (!!me && isPending)
 
   return (
     <div className="flex flex-col gap-4">
@@ -220,6 +222,15 @@ export function MySchedulePage() {
             <Skeleton key={i} className="h-20 w-full" />
           ))}
         </div>
+      ) : !me && meFailed ? (
+        <Card>
+          <CardContent className="text-muted-foreground flex flex-col items-center gap-3 py-8 text-center text-sm">
+            Couldn't load your schedule. Check your connection and try again.
+            <Button variant="outline" onClick={() => void refetch()}>
+              Try again
+            </Button>
+          </CardContent>
+        </Card>
       ) : !me ? (
         <Card>
           <CardContent className="text-muted-foreground py-8 text-center text-sm">
