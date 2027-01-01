@@ -189,7 +189,9 @@ export function EmailLogPage() {
                   <TableCell className="text-muted-foreground whitespace-nowrap">
                     {format(new Date(entry.created_at), 'd MMM h:mmaaa')}
                   </TableCell>
-                  <TableCell className="max-w-44 truncate">{entry.to_email}</TableCell>
+                  <TableCell className="max-w-44 truncate" title={entry.to_email}>
+                    {entry.to_email}
+                  </TableCell>
                   <TableCell className="text-muted-foreground">
                     {entry.template}
                   </TableCell>

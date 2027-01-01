@@ -57,6 +57,7 @@ import { invitationKeys, type InviteResponse } from '@/features/people/use-invit
 import { usePeopleWithUpcomingAssignments } from '@/features/scheduling/use-assignments'
 import {
   accountStatus,
+  allEmails,
   fullName,
   ROLE_LABELS,
   ROLES,
@@ -71,7 +72,7 @@ const BULK_UNCONFIRMED_TOAST = 'bulk-unconfirmed'
 
 function matchesSearch(person: Person, term: string) {
   const haystack =
-    `${person.first_name} ${person.last_name} ${person.email ?? ''}`.toLowerCase()
+    `${person.first_name} ${person.last_name} ${allEmails(person).join(' ')}`.toLowerCase()
   return haystack.includes(term)
 }
 
@@ -483,11 +484,19 @@ export function PeoplePage() {
                           <StatusBadge person={person} />
                         )}
                       </div>
-                      <p className="text-muted-foreground truncate text-sm">
-                        {person.email ??
-                          (person.phone ? formatPhone(person.phone) : null) ??
-                          '—'}
-                      </p>
+                      {allEmails(person).map((address) => (
+                        <p
+                          key={address}
+                          className="text-muted-foreground truncate text-sm"
+                        >
+                          {address}
+                        </p>
+                      ))}
+                      {allEmails(person).length === 0 && (
+                        <p className="text-muted-foreground truncate text-sm">
+                          {person.phone ? formatPhone(person.phone) : '—'}
+                        </p>
+                      )}
                     </div>
                     <Badge
                       variant={person.role === 'member' ? 'secondary' : 'default'}
@@ -570,7 +579,10 @@ export function PeoplePage() {
                       </div>
                     </TableCell>
                     <TableCell className="text-muted-foreground">
-                      {person.email ?? '—'}
+                      {allEmails(person).map((address) => (
+                        <div key={address}>{address}</div>
+                      ))}
+                      {allEmails(person).length === 0 && '—'}
                     </TableCell>
                     <TableCell className="text-muted-foreground">
                       {person.phone ? formatPhone(person.phone) : '—'}

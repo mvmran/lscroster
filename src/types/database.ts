@@ -503,6 +503,7 @@ export type Database = {
       }
       people: {
         Row: {
+          additional_emails: string[]
           auth_user_id: string | null
           birthday: string | null
           created_at: string
@@ -522,6 +523,7 @@ export type Database = {
           updated_at: string
         }
         Insert: {
+          additional_emails?: string[]
           auth_user_id?: string | null
           birthday?: string | null
           created_at?: string
@@ -541,6 +543,7 @@ export type Database = {
           updated_at?: string
         }
         Update: {
+          additional_emails?: string[]
           auth_user_id?: string | null
           birthday?: string | null
           created_at?: string
@@ -2123,6 +2126,7 @@ export type Database = {
     Views: {
       people_directory: {
         Row: {
+          additional_emails: string[] | null
           auth_user_id: string | null
           birthday: string | null
           created_at: string | null
@@ -2142,6 +2146,7 @@ export type Database = {
           updated_at: string | null
         }
         Insert: {
+          additional_emails?: never
           auth_user_id?: string | null
           birthday?: never
           created_at?: string | null
@@ -2161,6 +2166,7 @@ export type Database = {
           updated_at?: string | null
         }
         Update: {
+          additional_emails?: never
           auth_user_id?: string | null
           birthday?: never
           created_at?: string | null

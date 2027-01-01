@@ -234,6 +234,30 @@ docs only).
   before the new bundle. Logins already out of step are left alone; to fix one,
   clear the person's email, add it again and send an invitation.
 
+## Additional email addresses — 2027-01-01 (20270101010000)
+- [x] `people.additional_emails` (up to five): a person's emails go to these as
+  well as their primary address. Edited by the person, their managing member and
+  admins; masked like `email` in `people_directory`, and not selectable on
+  `people`. `tidy_additional_emails()` trims, drops repeats and the primary
+  address, and refuses one that isn't valid.
+- [x] **Decided (user):** only the primary email signs in, and an additional one
+  may be someone else's login, so nothing checks for that. Invitations, password
+  resets and changed-sign-in notices therefore stay with the one address.
+- [x] **Decided:** someone with no email of their own is reached at the managing
+  member's *primary* address plus their own additional ones; the manager's
+  additional addresses aren't copied in. Additional addresses alone don't make a
+  person emailable.
+- [x] One email per person with several recipients, so restoring after a failed
+  send still works per person; `email_log.to_email` lists them all. Where one copy
+  per inbox is enough (set list, admins' publish copies), `onePerInbox()` settles
+  primary addresses first: being on someone's list never costs you your own email.
+- [x] The batch send uses Resend's permissive validation: an address it refuses
+  fails only that email, which is retried to the primary address alone. A dropped
+  connection there is now a failed send like any other, so stamps are put back.
+- Labels: "Primary email" and "Additional email addresses" on a person's page and
+  form; "Email" stays on the People list and the sign-in page.
+- Upgrade: `db push`, then `functions deploy` (all), before the new bundle.
+
 ## Post-Phase-4 enhancements (GitHub issues)
 
 Tracked as issues in `mvmran/lscroster` and shipped one at a time

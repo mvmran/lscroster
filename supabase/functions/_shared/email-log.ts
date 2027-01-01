@@ -5,7 +5,7 @@ import type { SupabaseClient } from 'npm:@supabase/supabase-js@2'
 import type { SendEmailResult } from './resend.ts'
 
 interface LogEmailParams {
-  to: string
+  to: string | string[]
   template: string
   subject: string
   result: SendEmailResult
@@ -17,8 +17,9 @@ export async function logEmail(
   admin: SupabaseClient,
   { to, template, subject, result, personId, planId }: LogEmailParams,
 ): Promise<void> {
+  const reached = (result.sent && result.onlyTo) || to
   const { error } = await admin.from('email_log').insert({
-    to_email: to,
+    to_email: Array.isArray(reached) ? reached.join(', ') : reached,
     template,
     subject,
     status: result.sent ? 'sent' : 'error',

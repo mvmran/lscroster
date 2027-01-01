@@ -36,6 +36,7 @@ interface AssignmentRow {
     first_name: string
     last_name: string
     email: string | null
+    additional_emails: string[]
     status: string
     auth_user_id: string | null
     managed_by_person_id: string | null
@@ -76,7 +77,7 @@ Deno.serve(async (req) => {
     .from('plan_assignments')
     .select(
       `id, status, notified_at, plan_id, team_id,
-       people(id, first_name, last_name, email, status, auth_user_id, managed_by_person_id, managed_accepted_at),
+       people(id, first_name, last_name, email, additional_emails, status, auth_user_id, managed_by_person_id, managed_accepted_at),
        positions(name), teams(name),
        plans!inner(id, date, title, start_time, service_types(name, default_start_time))`,
     )
@@ -141,9 +142,9 @@ Deno.serve(async (req) => {
         teamName: row.teams.name,
         positionName: row.positions.name,
       })
-      const result = await sendEmail({ to: recipient.email, subject, html, fromName })
+      const result = await sendEmail({ to: recipient.emails, subject, html, fromName })
       await logEmail(admin, {
-        to: recipient.email,
+        to: recipient.emails,
         template: 'scheduling-cancellation',
         subject,
         result,

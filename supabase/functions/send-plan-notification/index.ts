@@ -6,7 +6,7 @@
 import { z } from 'npm:zod@4'
 import { callerHasPermission, getCallerPerson, serviceClient } from '../_shared/auth.ts'
 import { corsHeaders, jsonResponse } from '../_shared/cors.ts'
-import { fetchEmailPrefs, prefAllows, resolveRecipient } from '../_shared/email-prefs.ts'
+import { fetchEmailPrefs, onePerInbox, prefAllows, resolveRecipient } from '../_shared/email-prefs.ts'
 import { logEmail } from '../_shared/email-log.ts'
 import { isEmailableActive } from '../_shared/person-status.ts'
 import { planNotificationEmail } from '../_shared/email-templates/plan-notification.ts'
@@ -31,6 +31,7 @@ interface AssignmentRow {
     first_name: string
     last_name: string
     email: string | null
+    additional_emails: string[]
     status: string
     auth_user_id: string | null
     managed_by_person_id: string | null
@@ -179,7 +180,7 @@ Deno.serve(async (req) => {
     admin
       .from('plan_assignments')
       .select(
-        'status, people(id, first_name, last_name, email, status, auth_user_id, managed_by_person_id, managed_accepted_at), teams(id, name, sort_order), positions(name, sort_order)',
+        'status, people(id, first_name, last_name, email, additional_emails, status, auth_user_id, managed_by_person_id, managed_accepted_at), teams(id, name, sort_order), positions(name, sort_order)',
       )
       .eq('plan_id', planId)
       .neq('status', 'declined'),
@@ -187,7 +188,7 @@ Deno.serve(async (req) => {
     admin
       .from('people')
       .select(
-        'id, first_name, last_name, email, status, auth_user_id, managed_by_person_id, managed_accepted_at',
+        'id, first_name, last_name, email, additional_emails, status, auth_user_id, managed_by_person_id, managed_accepted_at',
       )
       .eq('role', 'admin')
       .eq('status', 'active'),
@@ -270,16 +271,16 @@ Deno.serve(async (req) => {
 
   const outbound: {
     personId: string
-    email: string
+    emails: string[]
     firstName: string
     subject: string
     html: string
     adminCopy: boolean
   }[] = []
   const seen = new Set<string>()
-  // Addresses already sent this plan: an admin who manages someone on it has
-  // it already, on that person's behalf, and needs no copy as well.
-  const seenEmails = new Set<string>()
+  // Main addresses already sent this plan: an admin who manages someone on it
+  // has it already, on that person's behalf, and needs no copy as well.
+  const mainAddresses: string[] = []
   const recipients = [
     ...assignments.map((a) => ({ person: a.people, adminCopy: false })),
     ...adminCopies.map((person) => ({ person, adminCopy: true })),
@@ -290,9 +291,11 @@ Deno.serve(async (req) => {
     if (!prefAllows(prefs, p.id, 'publish_emails')) continue
     const recipient = await resolveRecipient(admin, p)
     if (!recipient) continue
-    const emailKey = recipient.email.toLowerCase()
-    if (adminCopy && seenEmails.has(emailKey)) continue
-    seenEmails.add(emailKey)
+    const emails = adminCopy
+      ? onePerInbox([recipient], mainAddresses)[0]
+      : recipient.emails
+    if (emails.length === 0) continue
+    mainAddresses.push(recipient.emails[0])
     const { subject, html } = planNotificationEmail({
       churchName,
       churchAddress: church?.address ?? null,
@@ -314,7 +317,7 @@ Deno.serve(async (req) => {
     })
     outbound.push({
       personId: p.id,
-      email: recipient.email,
+      emails,
       firstName: recipient.recipientName,
       subject,
       html,
@@ -324,7 +327,7 @@ Deno.serve(async (req) => {
 
   const results = await sendEmailBatch(
     outbound.map((o) => ({
-      to: o.email,
+      to: o.emails,
       subject: o.subject,
       html: o.html,
       fromName,
@@ -334,7 +337,7 @@ Deno.serve(async (req) => {
   await Promise.all(
     outbound.map((o, idx) =>
       logEmail(admin, {
-        to: o.email,
+        to: o.emails,
         template: 'plan-notification',
         subject: o.subject,
         result: results[idx],

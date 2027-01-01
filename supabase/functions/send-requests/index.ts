@@ -37,6 +37,7 @@ interface AssignmentRow {
     first_name: string
     last_name: string
     email: string | null
+    additional_emails: string[]
     status: string
     auth_user_id: string | null
     managed_by_person_id: string | null
@@ -76,7 +77,7 @@ Deno.serve(async (req) => {
   let query = admin
     .from('plan_assignments')
     .select(
-      'id, status, notified_at, token_hash, team_id, people(id, first_name, last_name, email, status, auth_user_id, managed_by_person_id, managed_accepted_at), positions(name), teams(name)',
+      'id, status, notified_at, token_hash, team_id, people(id, first_name, last_name, email, additional_emails, status, auth_user_id, managed_by_person_id, managed_accepted_at), positions(name), teams(name)',
     )
     .eq('plan_id', planId)
   // For an explicit "send email" on one person (issue #15) we don't restrict to
@@ -129,7 +130,7 @@ Deno.serve(async (req) => {
   // link the person already holds keeps working.
   interface Outbound {
     name: string
-    to: string
+    to: string[]
     subject: string
     html: string
     personId: string
@@ -191,7 +192,7 @@ Deno.serve(async (req) => {
     })
     outbound.push({
       name: fullName,
-      to: recipient.email,
+      to: recipient.emails,
       subject,
       html,
       personId: person.id,

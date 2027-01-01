@@ -13,6 +13,7 @@ import {
   managerRemovedEmail,
 } from '../_shared/email-templates/account-access.ts'
 import { logEmail } from '../_shared/email-log.ts'
+import { withAdditional } from '../_shared/email-prefs.ts'
 import { sendEmail } from '../_shared/resend.ts'
 import { changeEmail } from './change-email.ts'
 
@@ -58,7 +59,7 @@ Deno.serve(async (req) => {
   const { data: person } = await admin
     .from('people')
     .select(
-      'id, first_name, last_name, email, auth_user_id, status, managed_by_person_id',
+      'id, first_name, last_name, email, additional_emails, auth_user_id, status, managed_by_person_id',
     )
     .eq('id', personId)
     .maybeSingle()
@@ -91,7 +92,7 @@ Deno.serve(async (req) => {
     }
     const { data: manager } = await admin
       .from('people')
-      .select('first_name, email')
+      .select('first_name, email, additional_emails')
       .eq('id', person.managed_by_person_id)
       .maybeSingle()
 
@@ -108,19 +109,20 @@ Deno.serve(async (req) => {
     await admin.from('invitations').delete().eq('person_id', personId)
 
     if (manager?.email) {
+      const to = withAdditional(manager.email, manager.additional_emails)
       const managerNotice = managerRemovedEmail({
         churchName,
         recipientName: manager.first_name,
         managedName: `${person.first_name} ${person.last_name}`.trim(),
       })
       const result = await sendEmail({
-        to: manager.email,
+        to,
         subject: managerNotice.subject,
         html: managerNotice.html,
         fromName,
       })
       await logEmail(admin, {
-        to: manager.email,
+        to,
         template: 'manager-removed',
         subject: managerNotice.subject,
         result,
@@ -133,7 +135,9 @@ Deno.serve(async (req) => {
 
   // Build the status/auth change and the notice to send before doing the work.
   let notice: { subject: string; html: string } | null = null
-  const notifyEmail = person.email
+  const notifyEmails = person.email
+    ? withAdditional(person.email, person.additional_emails)
+    : null
 
   if (action === 'archive') {
     if (person.status === 'inactive') {
@@ -203,15 +207,15 @@ Deno.serve(async (req) => {
     notice = accessRevokedEmail({ churchName, recipientName: person.first_name })
     // Send the notice up-front, while we still hold the address — and, as for
     // archive, only to someone who actually had a login to lose.
-    if (notifyEmail && person.auth_user_id) {
+    if (notifyEmails && person.auth_user_id) {
       const result = await sendEmail({
-        to: notifyEmail,
+        to: notifyEmails,
         subject: notice.subject,
         html: notice.html,
         fromName,
       })
       await logEmail(admin, {
-        to: notifyEmail,
+        to: notifyEmails,
         template: 'access-revoked',
         subject: notice.subject,
         result,
@@ -243,15 +247,15 @@ Deno.serve(async (req) => {
   }
 
   // Archive / reactivate notice (when there is an address and a login).
-  if (notice && notifyEmail) {
+  if (notice && notifyEmails) {
     const result = await sendEmail({
-      to: notifyEmail,
+      to: notifyEmails,
       subject: notice.subject,
       html: notice.html,
       fromName,
     })
     await logEmail(admin, {
-      to: notifyEmail,
+      to: notifyEmails,
       template: action === 'archive' ? 'access-revoked' : 'access-reinstated',
       subject: notice.subject,
       result,

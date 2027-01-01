@@ -98,29 +98,65 @@ export interface PersonForRouting {
   first_name: string
   last_name: string
   email: string | null
+  additional_emails: string[]
   managed_by_person_id: string | null
 }
 
 export interface ResolvedRecipient {
-  email: string
+  /** Where it goes: the main address first, then the additional ones. */
+  emails: string[]
   /** First name to greet — the manager's when on behalf, else the person's. */
   recipientName: string
   /** The managed person's full name when routed to a manager, else null. */
   onBehalfOf: string | null
 }
 
+/** `main`, then the additional addresses that aren't the same one again. */
+export function withAdditional(main: string, additional: string[]): string[] {
+  const key = main.toLowerCase()
+  return [main, ...additional.filter((a) => a.toLowerCase() !== key)]
+}
+
+/**
+ * The addresses each email should go to when one email per inbox is enough,
+ * aligned with `recipients`; an empty list means it needn't be sent. An
+ * additional address may be someone else's main one, and that person gets
+ * their own email, not a copy of another's: main addresses are settled first.
+ * `already` holds addresses this run has written to.
+ */
+export function onePerInbox(
+  recipients: ResolvedRecipient[],
+  already: string[] = [],
+): string[][] {
+  const seen = new Set(already.map((a) => a.toLowerCase()))
+  const fresh = (address: string) => {
+    const key = address.toLowerCase()
+    if (seen.has(key)) return false
+    seen.add(key)
+    return true
+  }
+  const mains = recipients.map((r) => r.emails.slice(0, 1).filter(fresh))
+  return recipients.map((r, i) => [...mains[i], ...r.emails.slice(1).filter(fresh)])
+}
+
 /**
  * Where a person's scheduling email should go. Their own address if they have
  * one; otherwise their managing member's address (issue #89) so a parent can
  * answer for a child without an email of their own. Returns null when neither
- * has a usable address.
+ * has a usable address. The person's own additional addresses are added either
+ * way; the managing member's aren't, as they can add any they want to the
+ * person they manage.
  */
 export async function resolveRecipient(
   admin: SupabaseClient,
   person: PersonForRouting,
 ): Promise<ResolvedRecipient | null> {
   if (person.email) {
-    return { email: person.email, recipientName: person.first_name, onBehalfOf: null }
+    return {
+      emails: withAdditional(person.email, person.additional_emails),
+      recipientName: person.first_name,
+      onBehalfOf: null,
+    }
   }
   if (person.managed_by_person_id) {
     const { data: manager } = await admin
@@ -130,7 +166,7 @@ export async function resolveRecipient(
       .maybeSingle()
     if (manager?.email && isEmailableActive(manager)) {
       return {
-        email: manager.email as string,
+        emails: withAdditional(manager.email as string, person.additional_emails),
         recipientName: manager.first_name as string,
         onBehalfOf: `${person.first_name} ${person.last_name}`.trim(),
       }

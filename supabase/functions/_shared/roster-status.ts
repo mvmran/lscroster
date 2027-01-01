@@ -47,6 +47,7 @@ interface PersonRow {
   first_name: string
   last_name: string
   email: string | null
+  additional_emails: string[]
   status: string
   auth_user_id: string | null
   managed_by_person_id: string | null
@@ -146,7 +147,7 @@ export async function runRosterStatus(
   const { data: adminsData } = await admin
     .from('people')
     .select(
-      'id, first_name, last_name, email, status, auth_user_id, managed_by_person_id, managed_accepted_at, role',
+      'id, first_name, last_name, email, additional_emails, status, auth_user_id, managed_by_person_id, managed_accepted_at, role',
     )
     .eq('role', 'admin')
     .eq('status', 'active')
@@ -157,7 +158,7 @@ export async function runRosterStatus(
     const { data } = await admin
       .from('people')
       .select(
-        'id, first_name, last_name, email, status, auth_user_id, managed_by_person_id, managed_accepted_at, role',
+        'id, first_name, last_name, email, additional_emails, status, auth_user_id, managed_by_person_id, managed_accepted_at, role',
       )
       .in('id', grantPersonIds)
       .eq('status', 'active')
@@ -175,7 +176,7 @@ export async function runRosterStatus(
   const prefs = await fetchEmailPrefs(admin, [...recipients.keys()])
 
   interface Outbound {
-    to: string
+    to: string[]
     subject: string
     html: string
     personId: string
@@ -269,7 +270,7 @@ export async function runRosterStatus(
       rows,
       appUrl: appUrl(),
     })
-    outbound.push({ to: recipient.email, subject, html, personId: person.id })
+    outbound.push({ to: recipient.emails, subject, html, personId: person.id })
   }
 
   if (outbound.length === 0) return 0

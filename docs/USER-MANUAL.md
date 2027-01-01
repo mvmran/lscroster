@@ -397,7 +397,8 @@ there.
 ## 3.4 Your profile and photo
 
 Open your profile from the account button at the top right → **My profile**.
-Press **Edit** to change your name, phone and birthday. To add or change
+Press **Edit** to change your name, phone, birthday and additional email
+addresses (§5.4). To add or change
 your photo, press the camera button on your picture and choose an image (under
 5 MB). Your profile also shows:
 
@@ -407,8 +408,8 @@ your photo, press the camera button on your picture and choose an image (under
 - **Email preferences** — which emails you receive (§10.5);
 - **Team access** and **Permissions** — any extra access you've been given.
 
-> **Note** — Your email is also what you sign in with, so only an admin can
-> change it. Ask one if yours changes: you'll get a link at the new address to
+> **Note** — Your **primary email** is also what you sign in with, so only an
+> admin can change it. Ask one if yours changes: you'll get a link at the new address to
 > set a password, and your rosters stay as they are (§5.4).
 
 ## 3.5 A quick tour of the home screen
@@ -570,7 +571,8 @@ If you leave the page with changes unsaved, LSCroster asks first.
 
 **People** lists everyone in your church's directory. On a computer it's a table
 (name, email, phone, role, status); on a phone each person is a card. Tap anyone
-to open their page.
+to open their page. **Email** lists every address a person has, one per line, the
+primary one first.
 
 A person's status is one of:
 
@@ -600,7 +602,7 @@ cards you see depends on who you are:
 
 | Card | What it shows | Who sees it |
 | --- | --- | --- |
-| **Contact details** | Email, phone, birthday, date added. | Everyone (details masked as above). |
+| **Contact details** | Primary email, additional email addresses, phone, birthday, date added. | Everyone (details masked as above). |
 | **Teams** | Teams and positions they can be scheduled into. | Everyone; admins and coordinators can change it. |
 | **Team access** | Teams they can view, schedule or manage. | Admins, coordinators, the person, their managing member. |
 | **Permissions** | Extra jobs they've been given. | As Team access. |
@@ -628,8 +630,8 @@ yellow for sent-but-unanswered, green for confirmed.
 **Who:** admins.
 
 1. Go to **People** → **Add person**.
-2. Enter at least a **First name** and **Last name**. Email, phone, birthday,
-   **Sex** (used only by scheduling rules such as "two female vocalists" — leave
+2. Enter at least a **First name** and **Last name**. Primary email, additional
+   email addresses (§5.4), phone, birthday, **Sex** (used only by scheduling rules such as "two female vocalists" — leave
    it *Not recorded* if you don't use those), **Role** and **Notes** are
    optional.
 3. Save. The person is now in the directory and can be added to teams and
@@ -660,7 +662,22 @@ Anyone can edit their own details and photo (§3.4). Admins can edit anyone's,
 and a managing member can edit the details of the people they manage. Open the
 person → **Edit**. Photos must be an image file under 5 MB.
 
-**Changing someone's email (admins).** A person signs in with their email, so
+**Additional email addresses.** A person can have up to five more addresses, and
+LSCroster sends their emails to all of them — a work address, or a husband or
+wife who keeps the calendar. Open the person → **Edit** → **Add email address**;
+change one by typing over it, or press **×** to remove it, then **Save changes**.
+You can do this for yourself and for anyone you manage (§5.6); admins can for
+everyone.
+
+- They're for receiving emails only. People sign in with the primary email, and
+  invitations and password resets go there alone.
+- The same address can be on several people, and can be someone else's sign-in.
+- Whoever reads that inbox can use the Accept and Decline buttons in the emails.
+- Email preferences (§10.5) apply to all of a person's addresses together.
+- For someone with no primary email, emails go to their managing member's primary
+  email and to the addresses added on the person's own page.
+
+**Changing someone's primary email (admins).** A person signs in with their email, so
 changing it moves their sign-in too. Open the person → **Edit**, type the new
 address, press **Save** and confirm. Then:
 
@@ -754,8 +771,9 @@ themselves, so its link stops working. Once confirmed, the managing member:
 
 - sees the person's requests in their own **My Schedule** and on Home, marked
   "*for* Name", and can accept or decline them;
-- receives the person's scheduling emails if the person has no email address;
-- can edit the person's details, blockouts and email preferences.
+- receives the person's scheduling emails if the person has no primary email;
+- can edit the person's details, additional email addresses (§5.4), blockouts and
+  email preferences.
 
 Remove the managing member with the **×** beside their name; they're emailed
 about the change.
@@ -1474,7 +1492,10 @@ manage someone else's account, you can add blockouts for them too.
 
 All of LSCroster's emails come from your church's own address, and every one is
 logged (§11.2). People without an email address — or who haven't been set up
-with a managing member who has one — aren't emailed.
+with a managing member who has one — aren't emailed. Anyone with additional email
+addresses (§5.4) gets each email at all of them, except invitations, password
+resets and the notes about a changed sign-in email, which go only to the address
+concerned.
 
 ## 10.1 Invitations and account access
 

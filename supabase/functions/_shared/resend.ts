@@ -8,7 +8,8 @@
 // instead of dozens.
 
 interface SendEmailParams {
-  to: string
+  /** One address, or several for one person: the first is their main one. */
+  to: string | string[]
   subject: string
   html: string
   /** Display name for the From header, e.g. the church name. */
@@ -16,7 +17,8 @@ interface SendEmailParams {
 }
 
 export type SendEmailResult =
-  | { sent: true; id: string }
+  /** `onlyTo`: Resend refused one of several addresses, so only this one got it. */
+  | { sent: true; id: string; onlyTo?: string }
   | { sent: false; reason: 'not_configured' }
   | { sent: false; reason: 'provider_error'; detail: string }
 
@@ -42,12 +44,13 @@ function credentials(): { emailFrom: string; apiKey: string } | null {
   return { emailFrom, apiKey }
 }
 
-export async function sendEmail({
-  to,
-  subject,
-  html,
-  fromName,
-}: SendEmailParams): Promise<SendEmailResult> {
+/** The same email to the main address alone, when there was more than one. */
+function mainAddressOnly(item: SendEmailParams): (SendEmailParams & { to: string }) | null {
+  return Array.isArray(item.to) && item.to.length > 1 ? { ...item, to: item.to[0] } : null
+}
+
+export async function sendEmail(item: SendEmailParams): Promise<SendEmailResult> {
+  const { to, subject, html, fromName } = item
   const creds = credentials()
   if (!creds) return { sent: false, reason: 'not_configured' }
 
@@ -76,6 +79,12 @@ export async function sendEmail({
   if (!response.ok) {
     const detail = await response.text()
     console.error('Resend error:', response.status, detail)
+    // An additional address Resend won't take mustn't cost the person the email.
+    const retry = response.status === 422 ? mainAddressOnly(item) : null
+    if (retry) {
+      const result = await sendEmail(retry)
+      return result.sent ? { ...result, onlyTo: retry.to } : result
+    }
     return { sent: false, reason: 'provider_error', detail }
   }
 
@@ -90,6 +99,10 @@ const BATCH_LIMIT = 100
  * Send many emails through Resend's Batch API (issue #18): up to 100 per HTTP
  * call, each call rate-limited like a single send. Returns one result per input
  * item, in the same order, so callers can log each attempt individually.
+ *
+ * Permissive validation: people type their own additional addresses, and by
+ * default one that Resend refuses fails all 100 emails in the call. An email
+ * refused that way is tried again to the person's main address alone.
  */
 export async function sendEmailBatch(
   items: SendEmailParams[],
@@ -99,24 +112,41 @@ export async function sendEmailBatch(
   if (!creds) return items.map(() => ({ sent: false, reason: 'not_configured' }))
 
   const results: SendEmailResult[] = []
+  const retries: { index: number; item: SendEmailParams & { to: string } }[] = []
   for (let i = 0; i < items.length; i += BATCH_LIMIT) {
     const chunk = items.slice(i, i + BATCH_LIMIT)
     await rateLimit()
-    const response = await fetch('https://api.resend.com/emails/batch', {
-      method: 'POST',
-      headers: {
-        Authorization: `Bearer ${creds.apiKey}`,
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify(
-        chunk.map((item) => ({
-          from: `${item.fromName} <${creds.emailFrom}>`,
-          to: item.to,
-          subject: item.subject,
-          html: item.html,
-        })),
-      ),
-    })
+    // No connection is a failed send, not a crash: callers put back what they
+    // stamped beforehand only when they get a result.
+    let response: Response
+    try {
+      response = await fetch('https://api.resend.com/emails/batch', {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${creds.apiKey}`,
+          'Content-Type': 'application/json',
+          'x-batch-validation': 'permissive',
+        },
+        body: JSON.stringify(
+          chunk.map((item) => ({
+            from: `${item.fromName} <${creds.emailFrom}>`,
+            to: item.to,
+            subject: item.subject,
+            html: item.html,
+          })),
+        ),
+      })
+    } catch (error) {
+      console.error('Resend unreachable:', error)
+      for (const _item of chunk) {
+        results.push({
+          sent: false,
+          reason: 'provider_error',
+          detail: 'could not reach Resend',
+        })
+      }
+      continue
+    }
 
     if (!response.ok) {
       const detail = await response.text()
@@ -127,11 +157,26 @@ export async function sendEmailBatch(
       continue
     }
 
-    // Resend returns { data: [{ id }, ...] } aligned with the request order.
-    const body = (await response.json()) as { data?: { id: string }[] }
+    // Resend returns { data: [{ id }, ...], errors: [{ index, message }, ...] }:
+    // the ids in request order, without the refused emails (read either way).
+    const body = (await response.json()) as {
+      data?: { id: string }[]
+      errors?: { index: number; message: string }[]
+    }
     const ids = body.data ?? []
-    chunk.forEach((_item, idx) => {
-      const id = ids[idx]?.id
+    const refused = new Map((body.errors ?? []).map((e) => [e.index, e.message]))
+    const aligned = ids.length === chunk.length
+    let next = 0
+    chunk.forEach((item, idx) => {
+      const refusal = refused.get(idx)
+      if (refusal !== undefined) {
+        console.error('Resend refused an email:', refusal)
+        const retry = mainAddressOnly(item)
+        if (retry) retries.push({ index: results.length, item: retry })
+        results.push({ sent: false, reason: 'provider_error', detail: refusal })
+        return
+      }
+      const id = ids[aligned ? idx : next++]?.id
       results.push(
         id
           ? { sent: true, id }
@@ -141,6 +186,14 @@ export async function sendEmailBatch(
               detail: 'missing id in batch response',
             },
       )
+    })
+  }
+
+  if (retries.length > 0) {
+    const retried = await sendEmailBatch(retries.map((r) => r.item))
+    retries.forEach(({ index, item }, i) => {
+      const result = retried[i]
+      results[index] = result.sent ? { ...result, onlyTo: item.to } : result
     })
   }
   return results

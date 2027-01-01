@@ -59,6 +59,7 @@ interface ReminderRow {
     first_name: string
     last_name: string
     email: string | null
+    additional_emails: string[]
     status: string
     auth_user_id: string | null
     managed_by_person_id: string | null
@@ -137,7 +138,7 @@ Deno.serve(async (req) => {
   ).toISOString()
 
   const selectColumns = `id, notified_at, token_hash,
-    people(id, first_name, last_name, email, status, auth_user_id, managed_by_person_id, managed_accepted_at),
+    people(id, first_name, last_name, email, additional_emails, status, auth_user_id, managed_by_person_id, managed_accepted_at),
     positions(name), teams(name),
     plans!inner(id, date, title, start_time, service_types(name, default_start_time))`
 
@@ -147,7 +148,7 @@ Deno.serve(async (req) => {
   // the row back as it was (`restore`): the job retries it next time round, and
   // a nudge that never arrived doesn't take away the link the person holds.
   interface OutboundReminder {
-    to: string
+    to: string[]
     subject: string
     html: string
     personId: string
@@ -269,7 +270,7 @@ Deno.serve(async (req) => {
         isNudge: true,
       })
       nudgeOutbound.push({
-        to: recipient.email,
+        to: recipient.emails,
         subject,
         html,
         personId: row.people.id,
@@ -324,7 +325,7 @@ Deno.serve(async (req) => {
         appUrl: appUrl(),
       })
       reminderOutbound.push({
-        to: recipient.email,
+        to: recipient.emails,
         subject,
         html,
         personId: row.people.id,

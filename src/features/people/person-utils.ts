@@ -17,6 +17,26 @@ export const ROLE_LABELS: Record<Enums<'app_role'>, string> = {
   member: 'Member',
 }
 
+/** Also the limit in tidy_additional_emails() (20270101010000). */
+export const MAX_ADDITIONAL_EMAILS = 5
+
+/** Which additional addresses repeat the primary one, or an earlier one. */
+export function repeatedEmailIndexes(primary: string, additional: string[]): number[] {
+  const seen = new Set([primary.trim().toLowerCase()])
+  return additional.flatMap((address, index) => {
+    const key = address.trim().toLowerCase()
+    if (!key) return []
+    if (seen.has(key)) return [index]
+    seen.add(key)
+    return []
+  })
+}
+
+/** Every address this viewer may see, the primary one first. */
+export function allEmails(person: Pick<Person, 'email' | 'additional_emails'>): string[] {
+  return [...(person.email ? [person.email] : []), ...person.additional_emails]
+}
+
 export const ROLES = ['admin', 'coordinator', 'member'] as const
 
 /**
@@ -53,6 +73,7 @@ export function personToFormValues(person: Person): PersonFormValues {
     firstName: person.first_name,
     lastName: person.last_name,
     email: person.email ?? '',
+    additionalEmails: person.additional_emails.map((value) => ({ value })),
     phone: person.phone ?? '',
     birthday: person.birthday ?? '',
     sex: person.sex ?? '',
@@ -68,6 +89,7 @@ export function formValuesToPerson(
     first_name: values.firstName,
     last_name: values.lastName,
     email: values.email || null,
+    additional_emails: values.additionalEmails.map((e) => e.value).filter(Boolean),
     phone: formatPhone(values.phone) || null,
     birthday: values.birthday || null,
     sex: values.sex || null,

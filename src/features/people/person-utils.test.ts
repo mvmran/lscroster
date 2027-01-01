@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { accountStatus } from '@/features/people/person-utils'
+import { accountStatus, allEmails, repeatedEmailIndexes } from '@/features/people/person-utils'
 
 type StatusInput = Parameters<typeof accountStatus>[0]
 
@@ -54,5 +54,23 @@ describe('accountStatus', () => {
     expect(accountStatus(person({ managed_accepted_at: '2026-06-22' }))).toBe(
       'pending',
     )
+  })
+})
+
+describe('additional email addresses', () => {
+  it('lists the primary one first, and copes without one', () => {
+    expect(allEmails({ email: 'a@x.test', additional_emails: ['b@x.test'] })).toEqual([
+      'a@x.test',
+      'b@x.test',
+    ])
+    expect(allEmails({ email: null, additional_emails: ['b@x.test'] })).toEqual(['b@x.test'])
+    expect(allEmails({ email: null, additional_emails: [] })).toEqual([])
+  })
+
+  it('finds repeats whatever the capitals, and ignores blank rows', () => {
+    expect(
+      repeatedEmailIndexes('a@x.test', ['', 'A@x.test', 'b@x.test', '', 'B@x.test']),
+    ).toEqual([1, 4])
+    expect(repeatedEmailIndexes('', ['', 'b@x.test'])).toEqual([])
   })
 })

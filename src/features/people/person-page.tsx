@@ -147,7 +147,8 @@ export function PersonPage() {
   // a team the person is on). If any value is present, or this viewer is clearly
   // privileged, show the card; otherwise show a "private" note.
   const canSeeContact =
-    isAdmin || isCoordinator || isSelf || isManaging || !!(p.email || p.phone || p.birthday)
+    isAdmin || isCoordinator || isSelf || isManaging ||
+    !!(p.email || p.phone || p.birthday || p.additional_emails.length)
 
   async function onEditSubmit(values: PersonFormValues) {
     // #92: removing the email of an account that already has a login revokes its
@@ -222,6 +223,11 @@ export function PersonPage() {
     }
     // The account-access function already cleared or changed it; don't re-send.
     if (opts?.skipEmail) delete update.email
+    // Only when it changed: an edit to a phone number on a stale screen must not
+    // put back a list someone else has since updated.
+    if (update.additional_emails?.join() === p.additional_emails.join()) {
+      delete update.additional_emails
+    }
     try {
       await updatePerson.mutateAsync({ id: p.id, values: update })
       toast.success('Saved')
@@ -462,8 +468,17 @@ export function PersonPage() {
             {canSeeContact ? (
               <>
                 <div>
-                  <dt className="text-muted-foreground">Email</dt>
+                  <dt className="text-muted-foreground">Primary email</dt>
                   <dd className="font-medium break-all">{p.email ?? '—'}</dd>
+                </div>
+                <div>
+                  <dt className="text-muted-foreground">Additional email addresses</dt>
+                  {p.additional_emails.length === 0 && <dd className="font-medium">—</dd>}
+                  {p.additional_emails.map((address) => (
+                    <dd key={address} className="font-medium break-all">
+                      {address}
+                    </dd>
+                  ))}
                 </div>
                 <div>
                   <dt className="text-muted-foreground">Phone</dt>

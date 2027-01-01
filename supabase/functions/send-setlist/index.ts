@@ -12,7 +12,13 @@
 import { z } from 'npm:zod@4'
 import { callerHasPermission, getCallerPerson, serviceClient } from '../_shared/auth.ts'
 import { corsHeaders, jsonResponse } from '../_shared/cors.ts'
-import { fetchEmailPrefs, prefAllows, resolveRecipient } from '../_shared/email-prefs.ts'
+import {
+  fetchEmailPrefs,
+  onePerInbox,
+  prefAllows,
+  resolveRecipient,
+  type ResolvedRecipient,
+} from '../_shared/email-prefs.ts'
 import { logEmail } from '../_shared/email-log.ts'
 import { isEmailableActive } from '../_shared/person-status.ts'
 import { chosenReferenceUrl, setlistEmail } from '../_shared/email-templates/setlist.ts'
@@ -37,6 +43,7 @@ interface PersonRow {
   first_name: string
   last_name: string
   email: string | null
+  additional_emails: string[]
   status: string
   auth_user_id: string | null
   managed_by_person_id: string | null
@@ -108,7 +115,7 @@ Deno.serve(async (req) => {
   const { data: peopleRows } = await admin
     .from('people')
     .select(
-      'id, first_name, last_name, email, status, auth_user_id, managed_by_person_id, managed_accepted_at',
+      'id, first_name, last_name, email, additional_emails, status, auth_user_id, managed_by_person_id, managed_accepted_at',
     )
     .in('id', [...personIds])
   const emailable = ((peopleRows ?? []) as PersonRow[]).filter(isEmailableActive)
@@ -247,19 +254,26 @@ Deno.serve(async (req) => {
   const planDateLong = formatPlanDateLong(plan.date)
 
   // -- render per recipient, send as one batch -------------------------------
-  const outbound: { personId: string; name: string; email: string; subject: string; html: string }[] = []
+  const outbound: {
+    personId: string
+    name: string
+    emails: string[]
+    subject: string
+    html: string
+  }[] = []
   const skipped: { name: string; reason: string }[] = []
-  const seenEmails = new Set<string>()
+  const reachable: { person: PersonRow; name: string; recipient: ResolvedRecipient }[] = []
   for (const person of people) {
-    const displayName = `${person.first_name} ${person.last_name}`.trim()
+    const name = `${person.first_name} ${person.last_name}`.trim()
     const recipient = await resolveRecipient(admin, person)
-    if (!recipient) {
-      skipped.push({ name: displayName, reason: 'no email address' })
-      continue
-    }
-    const emailKey = recipient.email.toLowerCase()
-    if (seenEmails.has(emailKey)) continue
-    seenEmails.add(emailKey)
+    if (recipient) reachable.push({ person, name, recipient })
+    else skipped.push({ name, reason: 'no email address' })
+  }
+  // The set list is the same for everyone, so one per inbox is enough.
+  const inboxes = onePerInbox(reachable.map((r) => r.recipient))
+  for (const [i, { person, name, recipient }] of reachable.entries()) {
+    const emails = inboxes[i]
+    if (emails.length === 0) continue
 
     const { subject, html } = setlistEmail({
       churchName,
@@ -277,16 +291,16 @@ Deno.serve(async (req) => {
       planId,
       appUrl: appUrl(),
     })
-    outbound.push({ personId: person.id, name: displayName, email: recipient.email, subject, html })
+    outbound.push({ personId: person.id, name, emails, subject, html })
   }
 
   const results = await sendEmailBatch(
-    outbound.map((o) => ({ to: o.email, subject: o.subject, html: o.html, fromName })),
+    outbound.map((o) => ({ to: o.emails, subject: o.subject, html: o.html, fromName })),
   )
   await Promise.all(
     outbound.map((o, idx) =>
       logEmail(admin, {
-        to: o.email,
+        to: o.emails,
         template: 'setlist',
         subject: o.subject,
         result: results[idx],
