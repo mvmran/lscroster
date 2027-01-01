@@ -33,6 +33,7 @@ import {
   CADENCE_OPTIONS,
   formatRecurringRule,
   PAIRING_KIND_LABELS,
+  PAIRING_KIND_OPTIONS,
   SCHEDULING_STATUS_LABELS,
   WEEKDAY_LABELS,
   type PairingKind,
@@ -293,7 +294,7 @@ function PairingsSection({ personId }: { personId: string }) {
 
   function choose(otherId: string) {
     add.mutate(
-      { otherId, kind, strength: hard ? 'hard' : 'soft' },
+      { otherId, kind, strength: kind === 'avoid' && hard ? 'hard' : 'soft' },
       {
         onSuccess: () => {
           setDialogOpen(false)
@@ -327,7 +328,7 @@ function PairingsSection({ personId }: { personId: string }) {
                   </span>{' '}
                   {other ? fullName(other) : 'Unknown'}
                 </span>
-                {pairing.strength === 'hard' && (
+                {pairing.kind === 'avoid' && pairing.strength === 'hard' && (
                   <Badge variant="outline" className="shrink-0">
                     Strict
                   </Badge>
@@ -370,17 +371,20 @@ function PairingsSection({ personId }: { personId: string }) {
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                {(Object.keys(PAIRING_KIND_LABELS) as PairingKind[]).map((k) => (
+                {PAIRING_KIND_OPTIONS.map((k) => (
                   <SelectItem key={k} value={k}>
                     {PAIRING_KIND_LABELS[k]}
                   </SelectItem>
                 ))}
               </SelectContent>
             </Select>
-            <label className="flex items-center gap-2 text-sm">
-              <Switch checked={hard} onCheckedChange={setHard} />
-              Strict
-            </label>
+            {/* Only keeping people apart can be enforced. */}
+            {kind === 'avoid' && (
+              <label className="flex items-center gap-2 text-sm">
+                <Switch checked={hard} onCheckedChange={setHard} />
+                Strict
+              </label>
+            )}
           </div>
           <Input
             value={search}

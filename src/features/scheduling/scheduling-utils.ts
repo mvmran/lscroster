@@ -49,8 +49,13 @@ export type PairingKind = Enums<'pairing_kind'>
 export const PAIRING_KIND_LABELS: Record<PairingKind, string> = {
   prefer: 'Prefers to serve with',
   avoid: 'Avoid serving with',
-  together: 'Household — serve together',
+  // Never had any effect, so it can't be added any more; still named for a church
+  // that saved one.
+  together: 'Household (not used)',
 }
+
+/** The pairings that can be added — the ones rostering acts on. */
+export const PAIRING_KIND_OPTIONS: PairingKind[] = ['prefer', 'avoid']
 
 export type PairingStrength = Enums<'pairing_strength'>
 
