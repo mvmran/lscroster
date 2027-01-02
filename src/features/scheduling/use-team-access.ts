@@ -1,6 +1,8 @@
 import { useCallback, useMemo } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { supabase } from '@/lib/supabase'
+import { FinalError } from '@/lib/undo'
+import { putBackRow, useUndoableRemove } from '@/lib/use-undoable-remove'
 import { useCurrentPerson } from '@/features/auth/use-current-person'
 import { fullName } from '@/features/people/person-utils'
 import { PERSON_SAFE_COLUMNS } from '@/features/people/use-people'
@@ -135,17 +137,24 @@ export function useTeamGrantMutations() {
     },
     onSuccess: invalidate,
   })
-  const remove = useMutation({
-    mutationFn: async ({ teamId, personId }: { teamId: string; personId: string }) => {
-      const { error } = await supabase
-        .from('team_grants')
-        .delete()
-        .eq('team_id', teamId)
-        .eq('person_id', personId)
-      if (error) throw new Error(error.message)
-      return teamId
-    },
-    onSuccess: invalidate,
+  const remove = useUndoableRemove({
+    table: 'team_grants',
+    keys: [['team-grants'], accessKeys.mine, accessKeys.person],
+    putBack: (row) =>
+      putBackRow('team_grants', row, async () => {
+        const { data, error } = await supabase
+          .from('team_grants')
+          .select('access')
+          .eq('team_id', row.team_id)
+          .eq('person_id', row.person_id)
+          .maybeSingle()
+        if (error) throw new Error(error.message)
+        if (data && data.access !== row.access) {
+          throw new FinalError(
+            `They’ve been added again since, as ${TEAM_ACCESS_LABELS[data.access]}.`,
+          )
+        }
+      }),
   })
   return { setAccess, remove }
 }

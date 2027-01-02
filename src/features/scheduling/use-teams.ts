@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { supabase } from '@/lib/supabase'
 import { COUNT_ONLY, countRows } from '@/lib/count-rows'
+import { useUndoableRemove } from '@/lib/use-undoable-remove'
 import { PERSON_SAFE_COLUMNS } from '@/features/people/use-people'
 import { useInvalidateAssignments } from '@/features/scheduling/use-assignments'
 import { schedulingRuleKeys } from '@/features/scheduling/use-scheduling-rules'
@@ -527,16 +528,10 @@ export function useMembershipMutations() {
     },
     onSuccess: (m) => invalidate(m.person_id),
   })
-  const remove = useMutation({
-    mutationFn: async (member: Tables<'team_members'>) => {
-      const { error } = await supabase
-        .from('team_members')
-        .delete()
-        .eq('id', member.id)
-      if (error) throw new Error(error.message)
-      return member
-    },
-    onSuccess: (m) => invalidate(m.person_id),
+  const remove = useUndoableRemove({
+    table: 'team_members',
+    // The same lists as `invalidate`, whoever it is.
+    keys: [['team-members'], ['memberships'], teamKeys.all],
   })
   return { add, addPosition, removePosition, setProficiency, remove }
 }

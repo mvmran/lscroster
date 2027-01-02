@@ -2,16 +2,6 @@ import { useMemo, useState } from 'react'
 import { ArrowLeft, Loader2, UserPlus, X } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { toast } from 'sonner'
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from '@/components/ui/alert-dialog'
 import { Button } from '@/components/ui/button'
 import {
   Card,
@@ -37,7 +27,6 @@ import {
   useMembershipsOf,
   usePositions,
   useTeams,
-  type MembershipWithTeam,
   type TeamWithCounts,
 } from '@/features/scheduling/use-teams'
 
@@ -171,17 +160,17 @@ function AddToTeamDialog({
 /** Team memberships on the person profile; coordinators can add/remove. */
 export function PersonTeamsCard({
   personId,
+  personName,
   canManage,
 }: {
   personId: string
+  personName: string
   canManage: boolean
 }) {
   const { data: memberships, isPending } = useMembershipsOf(personId)
   const { data: teams } = useTeams()
   const { remove, setProficiency } = useMembershipMutations()
   const [pickerOpen, setPickerOpen] = useState(false)
-  const [membershipToRemove, setMembershipToRemove] =
-    useState<MembershipWithTeam | null>(null)
 
   const availableTeams = useMemo(() => {
     const memberOf = new Set((memberships ?? []).map((m) => m.team_id))
@@ -222,7 +211,13 @@ export function PersonTeamsCard({
                         variant="ghost"
                         size="icon"
                         className="size-8"
-                        onClick={() => setMembershipToRemove(membership)}
+                        onClick={() =>
+                          remove.mutate({
+                            id: membership.id,
+                            message: `Removed ${personName} from ${membership.teams.name}`,
+                            detail: 'They stay on plans they’re already on.',
+                          })
+                        }
                         aria-label={`Remove from ${membership.teams.name}`}
                         title={`Remove from ${membership.teams.name}`}
                       >
@@ -275,40 +270,6 @@ export function PersonTeamsCard({
           onClose={() => setPickerOpen(false)}
         />
       )}
-
-      {/* Confirm before removing the person from a team (issue #64). */}
-      <AlertDialog
-        open={!!membershipToRemove}
-        onOpenChange={(open) => !open && setMembershipToRemove(null)}
-      >
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>
-              Remove from {membershipToRemove?.teams.name ?? 'this team'}?
-            </AlertDialogTitle>
-            <AlertDialogDescription>
-              This person will be taken off the team and its positions. Existing
-              assignments on published plans aren't changed. You can add them
-              back at any time.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <AlertDialogAction
-              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
-              onClick={() => {
-                if (!membershipToRemove) return
-                remove.mutate(membershipToRemove, {
-                  onError: (e) => toast.error(e.message),
-                })
-                setMembershipToRemove(null)
-              }}
-            >
-              Remove
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
     </Card>
   )
 }

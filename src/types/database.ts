@@ -2200,6 +2200,27 @@ export type Database = {
         }
         Relationships: []
       }
+      unlinked_files: {
+        Row: {
+          bucket_id: string
+          created_at: string
+          name: string
+          updated_at: string
+        }
+        Insert: {
+          bucket_id: string
+          created_at?: string
+          name: string
+          updated_at?: string
+        }
+        Update: {
+          bucket_id?: string
+          created_at?: string
+          name?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
     }
     Views: {
       people_directory: {
@@ -2453,8 +2474,13 @@ export type Database = {
       manages_person: { Args: { target: string }; Returns: boolean }
       manages_photo_folder: { Args: { object_name: string }; Returns: boolean }
       person_delete_allowed: { Args: never; Returns: boolean }
+      person_if_exists: { Args: { p_id: string }; Returns: string }
       pin_plan_lyrics: { Args: { p_plan_id: string }; Returns: undefined }
       plan_file_in_use: { Args: { path: string }; Returns: boolean }
+      put_back_removed: {
+        Args: { p_row: Json; p_table: string }
+        Returns: undefined
+      }
       remove_assignments: {
         Args: { p_ids: string[]; p_unsent_only?: boolean }
         Returns: Json
@@ -2518,6 +2544,13 @@ export type Database = {
         Returns: Json
       }
       team_of_member: { Args: { target_member_id: string }; Returns: string }
+      unlinked_files_due: {
+        Args: never
+        Returns: {
+          bucket_id: string
+          name: string
+        }[]
+      }
       valid_sequence: { Args: { labels: string[] }; Returns: boolean }
       views_team: { Args: { target_team_id: string }; Returns: boolean }
     }

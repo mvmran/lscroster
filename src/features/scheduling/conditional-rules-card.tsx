@@ -1,16 +1,6 @@
 import { useMemo, useState } from 'react'
 import { AlertTriangle, Loader2, Pencil, Plus, Trash2 } from 'lucide-react'
 import { toast } from 'sonner'
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from '@/components/ui/alert-dialog'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
@@ -44,7 +34,7 @@ import {
 import {
   toConditionalRule,
   useAllConditionalRules,
-  useDeleteConditionalRule,
+  useRemoveConditionalRule,
   useSaveConditionalRule,
   useSetRuleEnabled,
   type ConditionalRuleRow,
@@ -507,7 +497,7 @@ function ruleWarnings(
 export function ConditionalRulesCard() {
   const rulesQuery = useAllConditionalRules()
   const setEnabled = useSetRuleEnabled()
-  const deleteRule = useDeleteConditionalRule()
+  const removeRule = useRemoveConditionalRule()
   const { data: teams } = useTeams()
   const { data: positions } = useAllPositions()
   const { data: serviceTypes } = useServiceTypes()
@@ -516,7 +506,6 @@ export function ConditionalRulesCard() {
   // Key the dialog by rule id (or 'new') so its internal state resets whenever
   // a different rule is opened.
   const [dialog, setDialog] = useState<{ editing: ConditionalRule | null } | null>(null)
-  const [pendingDelete, setPendingDelete] = useState<ConditionalRule | null>(null)
 
   const rules = useMemo(
     () => (rulesQuery.data ?? []).map(toConditionalRule),
@@ -552,18 +541,6 @@ export function ConditionalRulesCard() {
     }
   }
 
-  async function confirmDelete() {
-    const rule = pendingDelete
-    setPendingDelete(null)
-    if (!rule) return
-    try {
-      await deleteRule.mutateAsync(rule.id)
-      toast.success('Rule deleted')
-    } catch (error) {
-      toast.error(error instanceof Error ? error.message : 'Could not delete the rule')
-    }
-  }
-
   return (
     <Card>
       <CardHeader className="flex flex-row items-center justify-between space-y-0">
@@ -595,7 +572,7 @@ export function ConditionalRulesCard() {
                 className="flex items-center gap-3 rounded-md border px-3 py-2"
               >
                 <div className="min-w-0 flex-1">
-                  <p className="truncate text-sm font-medium">
+                  <p className="text-sm font-medium break-words sm:truncate">
                     {rule.name}{' '}
                     <Badge variant="secondary" className="ml-1 align-middle">
                       {rule.strength === 'hard' ? 'Required' : 'Preferred'}
@@ -611,11 +588,11 @@ export function ConditionalRulesCard() {
                       </Badge>
                     )}
                   </p>
-                  <p className="text-muted-foreground truncate text-sm">
+                  <p className="text-muted-foreground text-sm break-words sm:truncate">
                     {ruleSentence(rule, positionName)} · {typeName}
                   </p>
                   {warnings.length > 0 && (
-                    <p className="truncate text-xs text-amber-700 dark:text-amber-400">
+                    <p className="text-xs break-words text-amber-700 sm:truncate dark:text-amber-400">
                       {warnings.join(' ')}
                     </p>
                   )}
@@ -640,7 +617,13 @@ export function ConditionalRulesCard() {
                   size="icon"
                   aria-label={`Delete rule ${rule.name}`}
                   title={`Delete ${rule.name}`}
-                  onClick={() => setPendingDelete(rule)}
+                  onClick={() =>
+                    removeRule.mutate({
+                      id: rule.id,
+                      message: `Removed “${rule.name}”`,
+                      detail: 'Scheduling rule',
+                    })
+                  }
                 >
                   <Trash2 className="size-4" />
                 </Button>
@@ -661,28 +644,6 @@ export function ConditionalRulesCard() {
           existingRules={rules}
         />
       )}
-
-      <AlertDialog
-        open={!!pendingDelete}
-        onOpenChange={(open) => {
-          if (!open) setPendingDelete(null)
-        }}
-      >
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Delete rule "{pendingDelete?.name}"?</AlertDialogTitle>
-            <AlertDialogDescription>
-              Plans go back to their normal position minimums. This can't be undone.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <AlertDialogAction variant="destructive" onClick={confirmDelete}>
-              Delete
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
     </Card>
   )
 }

@@ -1,16 +1,6 @@
 import { useState } from 'react'
 import { LayoutTemplate, Loader2, Pencil, Plus, Trash2 } from 'lucide-react'
 import { toast } from 'sonner'
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from '@/components/ui/alert-dialog'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import {
@@ -37,8 +27,8 @@ import {
   type Permission,
 } from '@/features/auth/permissions'
 import {
-  useDeletePermissionTemplate,
   usePermissionTemplates,
+  useRemovePermissionTemplate,
   useSavePermissionTemplate,
   type PermissionTemplate,
 } from '@/features/auth/use-permissions'
@@ -51,9 +41,8 @@ import { PermissionChecklist } from '@/features/people/permission-checklist'
  */
 export function PermissionTemplatesCard() {
   const templates = usePermissionTemplates()
-  const remove = useDeletePermissionTemplate()
+  const remove = useRemovePermissionTemplate()
   const [editing, setEditing] = useState<PermissionTemplate | 'new' | null>(null)
-  const [deleting, setDeleting] = useState<PermissionTemplate | null>(null)
 
   return (
     <Card>
@@ -108,7 +97,13 @@ export function PermissionTemplatesCard() {
                   variant="ghost"
                   size="icon"
                   className="size-8"
-                  onClick={() => setDeleting(t)}
+                  onClick={() =>
+                    remove.mutate({
+                      id: t.id,
+                      message: `Removed “${t.name}”`,
+                      detail: 'People it was applied to keep their permissions.',
+                    })
+                  }
                   aria-label={`Delete ${t.name}`}
                   title={`Delete ${t.name}`}
                 >
@@ -132,31 +127,6 @@ export function PermissionTemplatesCard() {
           onClose={() => setEditing(null)}
         />
       )}
-
-      <AlertDialog open={!!deleting} onOpenChange={(open) => !open && setDeleting(null)}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Delete “{deleting?.name}”?</AlertDialogTitle>
-            <AlertDialogDescription>
-              People it was applied to keep their permissions — only the template
-              goes.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <AlertDialogAction
-              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
-              onClick={() => {
-                if (!deleting) return
-                remove.mutate(deleting.id, { onError: (e) => toast.error(e.message) })
-                setDeleting(null)
-              }}
-            >
-              Delete
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
     </Card>
   )
 }

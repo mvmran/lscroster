@@ -1,5 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { supabase } from '@/lib/supabase'
+import { FinalError } from '@/lib/undo'
+import { putBackRow, useUndoableRemove } from '@/lib/use-undoable-remove'
 import type { Tables } from '@/types/database'
 import type { PlanItem } from '@/features/services/service-utils'
 
@@ -125,15 +127,38 @@ export function useUpdateTemplate() {
   })
 }
 
-export function useDeleteTemplate() {
+/**
+ * The templates there were when each one was removed. Two could already share a
+ * name, and that doesn't stand in the way of an Undo.
+ */
+const fellows = new Map<string, Set<string>>()
+
+export function useRemoveTemplate() {
   const queryClient = useQueryClient()
-  return useMutation({
-    mutationFn: async (id: string) => {
-      const { error } = await supabase.from('plan_templates').delete().eq('id', id)
+  const remove = useUndoableRemove({
+    table: 'plan_templates',
+    keys: [planTemplatesKey],
+    putBack: async (row) => {
+      const { data, error } = await supabase
+        .from('plan_templates')
+        .select('id, name')
+        .eq('service_type_id', row.service_type_id)
       if (error) throw new Error(error.message)
-    },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: planTemplatesKey })
+      // The database allows two with one name, but nothing would tell them apart.
+      const since = data.filter((t) => !fellows.get(row.id)?.has(t.id))
+      const name = row.name.trim().toLowerCase()
+      if (since.some((t) => t.name.trim().toLowerCase() === name)) {
+        throw new FinalError('There’s a new template with that name.')
+      }
+      await putBackRow('plan_templates', row)
     },
   })
+  return {
+    mutate: (removal: Parameters<typeof remove.mutate>[0]) => {
+      const list = queryClient.getQueryData<PlanTemplate[]>(planTemplatesKey)
+      // And any removed before it, which may be put back first.
+      fellows.set(removal.id, new Set([...fellows.keys(), ...(list ?? []).map((t) => t.id)]))
+      remove.mutate(removal)
+    },
+  }
 }

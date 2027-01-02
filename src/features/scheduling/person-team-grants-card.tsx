@@ -2,16 +2,6 @@ import { useMemo, useState } from 'react'
 import { Loader2, ShieldCheck, X } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { toast } from 'sonner'
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from '@/components/ui/alert-dialog'
 import { Button } from '@/components/ui/button'
 import {
   Card,
@@ -46,7 +36,6 @@ import {
   useTeamGrantMutations,
   usePersonTeamGrants,
   type TeamAccess,
-  type TeamGrantWithTeam,
 } from '@/features/scheduling/use-team-access'
 
 /** Pick several teams to grant at one level, then apply in one go. */
@@ -172,9 +161,11 @@ function AddTeamsDialog({
  */
 export function PersonTeamAccessCard({
   personId,
+  personName,
   canManage,
 }: {
   personId: string
+  personName: string
   /** Governance tier — admins + coordinators. */
   canManage: boolean
 }) {
@@ -183,7 +174,6 @@ export function PersonTeamAccessCard({
   const { setAccess, remove } = useTeamGrantMutations()
 
   const [pickerOpen, setPickerOpen] = useState(false)
-  const [grantToRemove, setGrantToRemove] = useState<TeamGrantWithTeam | null>(null)
 
   const grantedTeamIds = useMemo(
     () => new Set((grants ?? []).map((g) => g.team_id)),
@@ -249,7 +239,13 @@ export function PersonTeamAccessCard({
                       variant="ghost"
                       size="icon"
                       className="size-8"
-                      onClick={() => setGrantToRemove(grant)}
+                      onClick={() =>
+                        remove.mutate({
+                          id: { team_id: grant.team_id, person_id: personId },
+                          message: `Removed access to ${grant.teams.name}`,
+                          detail: `${TEAM_ACCESS_LABELS[grant.access]} · ${personName}`,
+                        })
+                      }
                       aria-label={`Remove access to ${grant.teams.name}`}
                       title={`Remove access to ${grant.teams.name}`}
                     >
@@ -282,38 +278,6 @@ export function PersonTeamAccessCard({
           onClose={() => setPickerOpen(false)}
         />
       )}
-
-      <AlertDialog
-        open={!!grantToRemove}
-        onOpenChange={(open) => !open && setGrantToRemove(null)}
-      >
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>
-              Remove access to {grantToRemove?.teams.name ?? 'this team'}?
-            </AlertDialogTitle>
-            <AlertDialogDescription>
-              They'll lose all access to this team. You can grant it again at any time.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <AlertDialogAction
-              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
-              onClick={() => {
-                if (!grantToRemove) return
-                remove.mutate(
-                  { teamId: grantToRemove.team_id, personId },
-                  { onError: (e) => toast.error(e.message) },
-                )
-                setGrantToRemove(null)
-              }}
-            >
-              Remove
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
     </Card>
   )
 }

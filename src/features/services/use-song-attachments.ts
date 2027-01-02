@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { startDownload } from '@/lib/download'
 import { supabase } from '@/lib/supabase'
+import { useUndoableRemove } from '@/lib/use-undoable-remove'
 import type { Tables } from '@/types/database'
 
 export type SongAttachment = Tables<'song_attachments'>
@@ -68,21 +69,11 @@ export async function removeSongFiles(paths: string[]): Promise<number> {
   return error ? paths.length : paths.length - data.length
 }
 
-export function useDeleteSongAttachment(arrangementId: string) {
-  const queryClient = useQueryClient()
-  return useMutation({
-    mutationFn: async (attachment: SongAttachment) => {
-      const { error } = await supabase
-        .from('song_attachments')
-        .delete()
-        .eq('id', attachment.id)
-      if (error) throw new Error(error.message)
-      // Best-effort: the DB row is the source of truth.
-      await supabase.storage.from(BUCKET).remove([attachment.storage_path])
-    },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: songAttachmentsKey(arrangementId) })
-    },
+/** Nobody can open it from now on; the file itself goes once Undo has closed. */
+export function useRemoveSongAttachment(arrangementId: string) {
+  return useUndoableRemove({
+    table: 'song_attachments',
+    keys: [songAttachmentsKey(arrangementId)],
   })
 }
 

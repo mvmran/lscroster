@@ -9,7 +9,8 @@
 // hourly schedule lands each correctly across timezones and DST. A
 // `{ force, only }` body lets an admin trigger one job on
 // demand (issue #117 "send now"), bypassing the hour gate. Every scheduled
-// pass also prunes the projection API's request log (0072).
+// pass also prunes the projection API's request log (0072) and deletes files
+// nothing has pointed at for a day (_shared/unlinked-files.ts).
 //
 // `{ only: 'removals' }` is the every-minute job's call for cancellation emails
 // whose Undo message has closed (_shared/removals.ts); nothing else runs then.
@@ -45,6 +46,7 @@ import {
   sha256Hex,
   todayInTimezone,
 } from '../_shared/scheduling.ts'
+import { sweepUnlinkedFiles } from '../_shared/unlinked-files.ts'
 
 // Default send hours (church local time) if church_settings has none — kept in
 // sync with the column defaults in migration 0030 (issue #120).
@@ -140,8 +142,25 @@ Deno.serve(async (req) => {
     }
   }
 
+  // The same for files nothing points at, but last: storage can be slow, and the
+  // emails only get this one hour.
+  async function sweepFiles(): Promise<number> {
+    if (body.only) return 0
+    try {
+      return await sweepUnlinkedFiles(admin)
+    } catch (e) {
+      console.error('reminders: unlinked files sweep failed:', e)
+      return 0
+    }
+  }
+
   if (!runNudge && !runReminder && !runRoster) {
-    return jsonResponse({ ok: true, skipped: 'outside send hour', pruned })
+    return jsonResponse({
+      ok: true,
+      skipped: 'outside send hour',
+      pruned,
+      filesRemoved: await sweepFiles(),
+    })
   }
 
   const today = todayInTimezone(timezone)
@@ -369,5 +388,12 @@ Deno.serve(async (req) => {
       ? await runRosterStatus(admin, church, today)
       : 0
 
-  return jsonResponse({ ok: true, nudged, reminded, rosterStatus, pruned })
+  return jsonResponse({
+    ok: true,
+    nudged,
+    reminded,
+    rosterStatus,
+    pruned,
+    filesRemoved: await sweepFiles(),
+  })
 })

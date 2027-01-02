@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { z } from 'zod'
 import { supabase } from '@/lib/supabase'
+import { useUndoableRemove } from '@/lib/use-undoable-remove'
 import type { Tables } from '@/types/database'
 
 /**
@@ -142,22 +143,7 @@ export function useAddLinkNotice() {
   })
 }
 
-export function useDeleteNotice() {
-  const queryClient = useQueryClient()
-  return useMutation({
-    mutationFn: async (notice: Notice) => {
-      // RLS turns a refused delete into "0 rows", not an error — check for one.
-      const { data, error } = await supabase
-        .from('notices')
-        .delete()
-        .eq('id', notice.id)
-        .select('id')
-      if (error) throw new Error(error.message)
-      if (data.length === 0) throw new Error('That notice could not be removed.')
-      // Best-effort: the row is the source of truth, and a stray file is unseen.
-      // A link notice has no file.
-      if (notice.storage_path) await supabase.storage.from(BUCKET).remove([notice.storage_path])
-    },
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: noticesKey }),
-  })
+/** Off everyone's Home at once; a PDF's file goes once Undo has closed. */
+export function useRemoveNotice() {
+  return useUndoableRemove({ table: 'notices', keys: [noticesKey] })
 }

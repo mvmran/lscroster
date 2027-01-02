@@ -33,6 +33,58 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
+describe('cleaning up', () => {
+  const withFile = (undo = async () => {}, scope?: string) => {
+    const cleanUp = vi.fn()
+    showUndo({ kind: 'file', message: 'f', undo, scope, cleanUp })
+    return cleanUp
+  }
+  const last = () => undoNotices().at(-1)!.id
+
+  it('happens once, when the message goes: in time, closed, pushed out or ended', () => {
+    const timed = withFile()
+    vi.advanceTimersByTime(UNDO_MS)
+    expect(timed).toHaveBeenCalledOnce()
+
+    const closed = withFile()
+    dismissUndo(last())
+    expect(closed).toHaveBeenCalledOnce()
+    expect(messages()).toEqual([])
+
+    const ended = withFile(undefined, 'plan')
+    finishUndo('plan')
+    expect(ended).toHaveBeenCalledOnce()
+
+    const pushed = withFile()
+    for (const m of ['a', 'b']) show(m, 'file')
+    expect(pushed).not.toHaveBeenCalled()
+    show('c', 'file')
+    expect(pushed).toHaveBeenCalledOnce()
+    vi.advanceTimersByTime(UNDO_MS * 2)
+    for (const c of [timed, closed, ended, pushed]) expect(c).toHaveBeenCalledOnce()
+  })
+
+  it('never happens after an Undo, or once signed out', async () => {
+    const undone = withFile()
+    await runUndo(last())
+    const signedOut = withFile()
+    finishUndo()
+    vi.advanceTimersByTime(UNDO_MS * 2)
+    expect(undone).not.toHaveBeenCalled()
+    expect(signedOut).not.toHaveBeenCalled()
+  })
+
+  it('doesn’t race an Undo on its way when the plan is published', async () => {
+    let done = () => {}
+    const cleanUp = withFile(() => new Promise<void>((resolve) => (done = resolve)), 'plan')
+    const undoing = runUndo(last())
+    finishUndo('plan')
+    done()
+    await undoing
+    expect(cleanUp).not.toHaveBeenCalled()
+  })
+})
+
 describe('undo messages', () => {
   it('lasts its time, then goes', () => {
     show('a')

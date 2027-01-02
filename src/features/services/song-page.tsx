@@ -113,8 +113,8 @@ import {
   type Song,
 } from '@/features/services/service-utils'
 import {
-  useDeleteSongAttachment,
   useOpenSongAttachment,
+  useRemoveSongAttachment,
   useSongAttachments,
   useUploadSongAttachment,
 } from '@/features/services/use-song-attachments'
@@ -1528,11 +1528,7 @@ function AttachmentsSection({
 }) {
   const { data: attachments, isPending } = useSongAttachments(arrangementId)
   const upload = useUploadSongAttachment(arrangementId)
-  const remove = useDeleteSongAttachment(arrangementId)
-  // The file goes for good, so deleting one asks first.
-  const [toDelete, setToDelete] = useState<NonNullable<typeof attachments>[number] | null>(
-    null,
-  )
+  const remove = useRemoveSongAttachment(arrangementId)
   const open = useOpenSongAttachment()
   const fileInputRef = useRef<HTMLInputElement>(null)
 
@@ -1588,7 +1584,13 @@ function AttachmentsSection({
                   variant="ghost"
                   size="icon"
                   className="size-8"
-                  onClick={() => setToDelete(attachment)}
+                  onClick={() =>
+                    remove.mutate({
+                      id: attachment.id,
+                      message: `Removed “${attachment.label}”`,
+                      detail: 'Song attachment',
+                    })
+                  }
                   aria-label={`Delete ${attachment.label}`}
                   title={`Delete ${attachment.label}`}
                 >
@@ -1623,26 +1625,6 @@ function AttachmentsSection({
           </Button>
         </div>
       )}
-      <ConfirmDialog
-        open={toDelete !== null}
-        onOpenChange={(open) => !open && setToDelete(null)}
-        title={`Delete “${toDelete?.label ?? 'this attachment'}”?`}
-        confirmLabel="Delete"
-        onConfirm={() => {
-          if (toDelete) {
-            remove.mutate(toDelete, {
-              onSuccess: () => toast.success('Attachment removed'),
-              onError: (e) => toast.error(e.message),
-            })
-          }
-          setToDelete(null)
-        }}
-      >
-        <p>
-          The file is deleted from this arrangement for everyone, and can’t be
-          restored. Keep your own copy if you might need it again.
-        </p>
-      </ConfirmDialog>
     </div>
   )
 }

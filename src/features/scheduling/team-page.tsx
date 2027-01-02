@@ -14,16 +14,6 @@ import {
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { toast } from 'sonner'
 import { FullPageError } from '@/components/full-page-error'
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from '@/components/ui/alert-dialog'
 import { ConfirmDialog } from '@/components/confirm-dialog'
 import { plural } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
@@ -81,7 +71,6 @@ import {
   useTeam,
   useTeamMembers,
   useUpdateTeam,
-  type TeamMemberWithPositions,
   type TeamType,
 } from '@/features/scheduling/use-teams'
 import { useServiceTypes } from '@/features/services/use-service-types'
@@ -475,9 +464,11 @@ function PositionsCard({
 
 function MembersCard({
   teamId,
+  teamName,
   canManage,
 }: {
   teamId: string
+  teamName: string
   canManage: boolean
 }) {
   const { data: members, isPending } = useTeamMembers(teamId)
@@ -487,9 +478,6 @@ function MembersCard({
     useMembershipMutations()
   const [pickerOpen, setPickerOpen] = useState(false)
   const [search, setSearch] = useState('')
-  const [memberToRemove, setMemberToRemove] = useState<TeamMemberWithPositions | null>(
-    null,
-  )
 
   const candidates = useMemo(() => {
     const memberIds = new Set((members ?? []).map((m) => m.person_id))
@@ -574,7 +562,13 @@ function MembersCard({
                           variant="ghost"
                           size="icon"
                           className="size-8"
-                          onClick={() => setMemberToRemove(member)}
+                          onClick={() =>
+                            remove.mutate({
+                              id: member.id,
+                              message: `Removed ${fullName(member.people)} from ${teamName}`,
+                              detail: 'They stay on plans they’re already on.',
+                            })
+                          }
                           aria-label={`Remove ${fullName(member.people)}`}
                           title={`Remove ${fullName(member.people)} from this team`}
                         >
@@ -668,40 +662,6 @@ function MembersCard({
           </div>
         </DialogContent>
       </Dialog>
-
-      {/* Confirm before removing a member from the team (issue #66). */}
-      <AlertDialog
-        open={!!memberToRemove}
-        onOpenChange={(open) => !open && setMemberToRemove(null)}
-      >
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>
-              Remove {memberToRemove ? fullName(memberToRemove.people) : 'this member'}?
-            </AlertDialogTitle>
-            <AlertDialogDescription>
-              They'll be taken off this team and its positions. Existing
-              assignments on published plans aren't changed. You can add them
-              back at any time.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <AlertDialogAction
-              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
-              onClick={() => {
-                if (!memberToRemove) return
-                remove.mutate(memberToRemove, {
-                  onError: (e) => toast.error(e.message),
-                })
-                setMemberToRemove(null)
-              }}
-            >
-              Remove
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
     </Card>
   )
 }
@@ -846,8 +806,12 @@ export function TeamPage() {
       </div>
 
       <PositionsCard teamId={team.id} canManage={canManageContent} />
-      <MembersCard teamId={team.id} canManage={canManageContent} />
-      <TeamAccessCard teamId={team.id} canManage={canGovern} />
+      <MembersCard
+        teamId={team.id}
+        teamName={team.name}
+        canManage={canManageContent}
+      />
+      <TeamAccessCard teamId={team.id} teamName={team.name} canManage={canGovern} />
 
       <Dialog open={editOpen} onOpenChange={setEditOpen}>
         <DialogContent className="sm:max-w-md">

@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { startDownload } from '@/lib/download'
 import { supabase } from '@/lib/supabase'
+import { useUndoableRemove } from '@/lib/use-undoable-remove'
 import type { Tables } from '@/types/database'
 
 export type PlanAttachment = Tables<'plan_attachments'>
@@ -68,21 +69,12 @@ export async function removePlanFiles(paths: string[]): Promise<number> {
   return error ? paths.length : paths.length - data.length
 }
 
-export function useDeletePlanAttachment(planId: string) {
-  const queryClient = useQueryClient()
-  return useMutation({
-    mutationFn: async (attachment: PlanAttachment) => {
-      const { error } = await supabase
-        .from('plan_attachments')
-        .delete()
-        .eq('id', attachment.id)
-      if (error) throw new Error(error.message)
-      // Best-effort: the DB row is the source of truth.
-      await supabase.storage.from(BUCKET).remove([attachment.storage_path])
-    },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: planAttachmentsKey(planId) })
-    },
+/** Nobody can open it from now on; the file itself goes once Undo has closed. */
+export function useRemovePlanAttachment(planId: string) {
+  return useUndoableRemove({
+    table: 'plan_attachments',
+    keys: [planAttachmentsKey(planId)],
+    scope: planId,
   })
 }
 

@@ -1,6 +1,8 @@
 import { useCallback, useMemo } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { supabase } from '@/lib/supabase'
+import { FinalError } from '@/lib/undo'
+import { putBackRow, useUndoableRemove } from '@/lib/use-undoable-remove'
 import { useCurrentPerson } from '@/features/auth/use-current-person'
 import {
   holdsAllPermissions,
@@ -230,13 +232,15 @@ export function useSavePermissionTemplate() {
   })
 }
 
-export function useDeletePermissionTemplate() {
-  const queryClient = useQueryClient()
-  return useMutation({
-    mutationFn: async (id: string) => {
-      const { error } = await supabase.from('permission_templates').delete().eq('id', id)
-      if (error) throw new Error(error.message)
-    },
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: permissionKeys.templates }),
+export function useRemovePermissionTemplate() {
+  return useUndoableRemove({
+    table: 'permission_templates',
+    keys: [permissionKeys.templates],
+    putBack: (row) =>
+      putBackRow('permission_templates', row, async (constraint) => {
+        if (constraint.includes('permission_templates_name_key')) {
+          throw new FinalError('There’s a new template with that name.')
+        }
+      }),
   })
 }

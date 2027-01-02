@@ -2,16 +2,6 @@ import { useRef, useState } from 'react'
 import { format } from 'date-fns'
 import { FileText, FileUp, Link2, Loader2, Plus, Upload, X } from 'lucide-react'
 import { toast } from 'sonner'
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from '@/components/ui/alert-dialog'
 import { Button } from '@/components/ui/button'
 import {
   Card,
@@ -34,9 +24,8 @@ import {
   newNoticeSchema,
   useAddLinkNotice,
   useAddNotice,
-  useDeleteNotice,
   useNotices,
-  type Notice,
+  useRemoveNotice,
 } from '@/features/notices/use-notices'
 
 /** "youtube.com" from a link notice's address, for the line under it. */
@@ -58,14 +47,13 @@ export function ManageNoticeBoardCard() {
   const { data: notices, isPending } = useNotices()
   const add = useAddNotice()
   const addLink = useAddLinkNotice()
-  const remove = useDeleteNotice()
+  const remove = useRemoveNotice()
   const fileInputRef = useRef<HTMLInputElement>(null)
   const [kind, setKind] = useState<'pdf' | 'link'>('pdf')
   const [message, setMessage] = useState('')
   const [file, setFile] = useState<File | null>(null)
   const [link, setLink] = useState('')
   const [formError, setFormError] = useState<string | null>(null)
-  const [deleting, setDeleting] = useState<Notice | null>(null)
 
   function onFileChosen(event: React.ChangeEvent<HTMLInputElement>) {
     setFile(event.target.files?.[0] ?? null)
@@ -145,7 +133,13 @@ export function ManageNoticeBoardCard() {
                   variant="ghost"
                   size="icon"
                   className="mt-1 size-9 shrink-0"
-                  onClick={() => setDeleting(notice)}
+                  onClick={() =>
+                    remove.mutate({
+                      id: notice.id,
+                      message: `Removed “${notice.message}”`,
+                      detail: 'Notice board',
+                    })
+                  }
                   aria-label={`Remove ${notice.message}`}
                   title={notice.kind === 'link' ? 'Remove this link' : 'Remove this notice and its PDF'}
                 >
@@ -254,35 +248,6 @@ export function ManageNoticeBoardCard() {
           {formError && <p className="text-destructive text-sm">{formError}</p>}
         </div>
       </CardContent>
-
-      <AlertDialog open={!!deleting} onOpenChange={(open) => !open && setDeleting(null)}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Remove this notice?</AlertDialogTitle>
-            <AlertDialogDescription>
-              “{deleting?.message}”
-              {deleting?.kind === 'link' ? '' : ' and its PDF'} will be removed
-              from the notice board for everyone. This can't be undone.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <AlertDialogAction
-              variant="destructive"
-              onClick={() => {
-                if (!deleting) return
-                remove.mutate(deleting, {
-                  onSuccess: () => toast.success('Notice removed'),
-                  onError: (e) => toast.error(e.message),
-                })
-                setDeleting(null)
-              }}
-            >
-              Remove
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
     </Card>
   )
 }

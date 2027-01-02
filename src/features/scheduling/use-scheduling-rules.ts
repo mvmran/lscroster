@@ -577,15 +577,11 @@ export function useSetRuleEnabled() {
   })
 }
 
-export function useDeleteConditionalRule() {
-  const queryClient = useQueryClient()
-  return useMutation({
-    mutationFn: async (ruleId: string) => {
-      const { error } = await supabase.from('conditional_rules').delete().eq('id', ruleId)
-      if (error) throw new Error(error.message)
-    },
-    onSuccess: () =>
-      queryClient.invalidateQueries({ queryKey: schedulingRuleKeys.conditionalRules }),
+export function useRemoveConditionalRule() {
+  return useUndoableRemove({
+    table: 'conditional_rules',
+    // The plans it was muted on go and come back with it.
+    keys: [schedulingRuleKeys.conditionalRules, schedulingRuleKeys.planRuleMutes],
   })
 }
 

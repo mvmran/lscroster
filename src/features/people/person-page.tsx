@@ -503,14 +503,22 @@ export function PersonPage() {
         </CardContent>
       </Card>
 
-      <PersonTeamsCard personId={p.id} canManage={isAdmin || isCoordinator} />
+      <PersonTeamsCard
+        personId={p.id}
+        personName={fullName(p)}
+        canManage={isAdmin || isCoordinator}
+      />
 
       {/* Per-team access (Viewer / Scheduler / Manager) in one card. Governance
           — admins + coordinators — grant and change it; the person themselves
           and anyone managing them (issue #89) see it read-only. */}
       {(isAdmin || isCoordinator || isSelf || isManaging) && (
         <>
-          <PersonTeamAccessCard personId={p.id} canManage={isAdmin || isCoordinator} />
+          <PersonTeamAccessCard
+            personId={p.id}
+            personName={fullName(p)}
+            canManage={isAdmin || isCoordinator}
+          />
           {/* BAU permissions — granted by governance, read-only to the person
               and whoever manages them. */}
           <PersonPermissionsCard

@@ -47,6 +47,11 @@ export interface UndoRequest {
   finish?: () => Promise<{ detail: string; failed?: boolean }>
   /** In place of `detail` while it runs. */
   finishing?: string
+  /**
+   * The same, for what nobody needs telling about (deleting a file). Not called
+   * once signed out, or while it's being put back: the server does it in time.
+   */
+  cleanUp?: () => void
   /** The things it covers, for `settleUndo` when they are put back another way. */
   covers?: string[]
 }
@@ -105,7 +110,7 @@ const isOpen = (n: UndoNotice) => n.status === 'waiting' || n.status === 'failed
 async function close(id: number): Promise<void> {
   const notice = notices.find((n) => n.id === id)
   if (!notice || !isOpen(notice)) return
-  if (!notice.finish) return drop([id])
+  if (!notice.finish) return end([notice])
   clearTimeout(clocks.get(id)?.timer)
   clocks.delete(id)
   patch(id, {
@@ -119,10 +124,14 @@ async function close(id: number): Promise<void> {
   setTimeout(() => drop([id]), DONE_MS)
 }
 
-/** To make room: gone from the screen, and finished behind it. */
-function pushOut(out: readonly UndoNotice[]) {
+/** Gone from the screen, and whatever was waiting for that done behind it. */
+function end(out: readonly UndoNotice[]) {
   drop(out.map((n) => n.id))
-  for (const n of out) void n.finish?.()
+  for (const n of out) {
+    if (!isOpen(n)) continue
+    void n.finish?.()
+    n.cleanUp?.()
+  }
 }
 
 function run(id: number) {
@@ -164,9 +173,9 @@ export function showUndo(request: UndoRequest): void {
   // One being put back or finished stays until it's settled, and doesn't count.
   const limit = request.limit ?? MAX_PER_KIND
   const sameKind = notices.filter((n) => isOpen(n) && n.kind === request.kind)
-  pushOut(sameKind.slice(0, Math.max(0, sameKind.length - limit + 1)))
+  end(sameKind.slice(0, Math.max(0, sameKind.length - limit + 1)))
   const open = notices.filter(isOpen)
-  pushOut(open.slice(0, Math.max(0, open.length - MAX_TOTAL + 1)))
+  end(open.slice(0, Math.max(0, open.length - MAX_TOTAL + 1)))
   clocks.set(id, { since: Date.now(), left: UNDO_MS, pauseLeft: MAX_PAUSE_MS })
   publish([...notices, { ...request, id, status: 'waiting', paused: false }])
   run(id)
@@ -193,8 +202,12 @@ const isDoubleTap = () => Date.now() - pressedAway < DOUBLE_TAP_MS
 export function dismissUndo(id: number): void {
   if (isDoubleTap()) return
   // One with something to finish stays to say so, so nothing moves.
-  if (notices.find((n) => n.id === id)?.finish) void close(id)
-  else dropPressed(id)
+  const notice = notices.find((n) => n.id === id)
+  if (notice?.finish) void close(id)
+  else if (notice) {
+    end([notice])
+    pressedAway = Date.now()
+  }
 }
 
 /** An error whose message is written for the person reading it. */
@@ -246,7 +259,7 @@ export function finishUndo(scope?: string): void {
   // Signed out: whatever is left to finish, the server does in its own time.
   if (scope === undefined) return drop(notices.map((n) => n.id))
   const ending = notices.filter((n) => n.scope === scope)
-  drop(ending.filter((n) => !n.finish).map((n) => n.id))
+  end(ending.filter((n) => !n.finish))
   for (const n of ending) void close(n.id)
 }
 
