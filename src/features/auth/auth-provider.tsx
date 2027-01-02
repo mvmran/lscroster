@@ -3,6 +3,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import type { Session } from '@supabase/supabase-js'
 import { AuthContext } from '@/features/auth/auth-context'
 import { supabase } from '@/lib/supabase'
+import { finishUndo } from '@/lib/undo'
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const queryClient = useQueryClient()
@@ -18,7 +19,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     let userId: string | null | undefined
     const track = (next: Session | null) => {
       const nextId = next?.user.id ?? null
-      if (userId !== undefined && nextId !== userId) queryClient.clear()
+      if (userId !== undefined && nextId !== userId) {
+        queryClient.clear()
+        // Nor should they be offered the last person's undo.
+        finishUndo()
+      }
       userId = nextId
     }
 

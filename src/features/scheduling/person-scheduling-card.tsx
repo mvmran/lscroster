@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import { Loader2, Plus, X } from 'lucide-react'
 import { toast } from 'sonner'
 import { Badge } from '@/components/ui/badge'
@@ -189,12 +189,25 @@ function RecurringSection({ personId }: { personId: string }) {
   const { add, remove } = useRecurringUnavailabilityMutations(personId)
   const [week, setWeek] = useState('every') // every | 1..5 | last
   const [weekday, setWeekday] = useState('0')
+  // A double click's second press comes before `isPending` turns the button off.
+  const adding = useRef(false)
 
   function addRule() {
+    if (adding.current) return
     const week_of_month = week === 'every' ? null : week === 'last' ? -1 : Number(week)
+    const day = Number(weekday)
+    // Exact repeats only: "Every Sunday" and "1st Sunday" can both stand.
+    if (rules?.some((r) => r.week_of_month === week_of_month && r.weekday === day)) {
+      toast.info(`“${formatRecurringRule(week_of_month, day)}” is already on the list`)
+      return
+    }
+    adding.current = true
     add.mutate(
-      { week_of_month, weekday: Number(weekday) },
-      { onError: (e) => toast.error(e.message) },
+      { week_of_month, weekday: day },
+      {
+        onError: (e) => toast.error(e.message),
+        onSettled: () => void (adding.current = false),
+      },
     )
   }
 
@@ -221,7 +234,13 @@ function RecurringSection({ personId }: { personId: string }) {
                 variant="ghost"
                 size="icon"
                 className="size-8"
-                onClick={() => remove.mutate(r.id, { onError: (e) => toast.error(e.message) })}
+                onClick={() =>
+                  remove.mutate({
+                    id: r.id,
+                    message: `Removed “${formatRecurringRule(r.week_of_month, r.weekday)}”`,
+                    detail: 'Recurring unavailability',
+                  })
+                }
                 aria-label="Remove recurring unavailability"
                 title="Remove this recurring unavailability"
               >
@@ -263,7 +282,8 @@ function RecurringSection({ personId }: { personId: string }) {
           size="sm"
           className="h-9"
           onClick={addRule}
-          disabled={add.isPending}
+          // The list is what a repeat is checked against.
+          disabled={add.isPending || !rules}
         >
           <Plus className="size-4" />
           Add
@@ -338,7 +358,11 @@ function PairingsSection({ personId }: { personId: string }) {
                   size="icon"
                   className="size-8"
                   onClick={() =>
-                    remove.mutate(pairing, { onError: (e) => toast.error(e.message) })
+                    remove.mutate({
+                      id: pairing.id,
+                      message: `Removed pairing with ${other ? fullName(other) : 'someone'}`,
+                      detail: PAIRING_KIND_LABELS[pairing.kind],
+                    })
                   }
                   aria-label="Remove pairing"
                   title="Remove this pairing"

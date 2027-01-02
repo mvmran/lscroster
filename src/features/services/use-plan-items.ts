@@ -1,7 +1,16 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { toast } from 'sonner'
 import { supabase } from '@/lib/supabase'
+import { PlainError } from '@/lib/undo'
+import { putBackRow, useUndoableRemove } from '@/lib/use-undoable-remove'
 import type { TablesInsert, TablesUpdate } from '@/types/database'
-import type { ArrangementLyrics, PlanItem } from '@/features/services/service-utils'
+import {
+  itemsBefore,
+  restoredOrder,
+  type RemovedItem,
+  type ArrangementLyrics,
+  type PlanItem,
+} from '@/features/services/service-utils'
 
 export const planItemsKey = (planId: string) => ['plan-items', planId] as const
 
@@ -121,15 +130,80 @@ export function useUpdatePlanItem(planId: string) {
   })
 }
 
+/**
+ * Put a removed item back. Its old number is enough while the list is as it was;
+ * if the order has changed meanwhile, it goes after the item it used to follow.
+ */
+async function putBackPlanItem(item: PlanItem, before: string[]): Promise<void> {
+  const { data: plan, error: planError } = await supabase
+    .from('plans')
+    .select('status')
+    .eq('id', item.plan_id)
+    .maybeSingle()
+  if (planError) throw new Error(planError.message)
+  // The order is locked once published, and its lyrics versions are pinned.
+  if (plan?.status === 'published') {
+    throw new PlainError('The plan has been published since. Unpublish it to change the order.')
+  }
+  await putBackRow('plan_items', item)
+
+  const { data: rows, error } = await supabase
+    .from('plan_items')
+    .select('id')
+    .eq('plan_id', item.plan_id)
+    .order('sort_order')
+    .order('created_at')
+  const current = (rows ?? []).map((row) => row.id)
+  const wanted = restoredOrder(current, item.id, before)
+  const failed =
+    error ??
+    (wanted.some((id, i) => id !== current[i])
+      ? (
+          await supabase.rpc('reorder_plan_items', {
+            p_plan_id: item.plan_id,
+            p_item_ids: wanted,
+          })
+        ).error
+      : null)
+  // It is back, so not a failed undo; only its place may be off.
+  if (failed) toast.warning(`“${item.title}” is back, but check where it sits in the order`)
+}
+
+/** Put-backs run one at a time: each reads the order and may rewrite it. */
+let putBacks: Promise<void> = Promise.resolve()
+
+/**
+ * What came before each item when it was removed, by plan, to find its place
+ * again. Outside the hook because the Undo messages outlive the page.
+ */
+const removedItems = new Map<string, RemovedItem[]>()
+
+/** Removes at once and offers Undo. */
 export function useDeletePlanItem(planId: string) {
-  const invalidate = useInvalidatePlanItems(planId)
-  return useMutation({
-    mutationFn: async (id: string) => {
-      const { error } = await supabase.from('plan_items').delete().eq('id', id)
-      if (error) throw new Error(error.message)
+  const queryClient = useQueryClient()
+  const remove = useUndoableRemove({
+    table: 'plan_items',
+    keys: [planItemsKey(planId)],
+    scope: planId,
+    putBack: (item) => {
+      const before =
+        removedItems.get(item.plan_id)?.findLast((r) => r.id === item.id)?.before ?? []
+      const result = putBacks.then(() => putBackPlanItem(item, before))
+      putBacks = result.catch(() => {})
+      return result
     },
-    onSuccess: invalidate,
   })
+  return (item: PlanItem, detail: string) => {
+    const ids = (queryClient.getQueryData<PlanItem[]>(planItemsKey(planId)) ?? []).map(
+      (row) => row.id,
+    )
+    const removed = removedItems.get(planId) ?? []
+    removedItems.set(planId, [
+      ...removed,
+      { id: item.id, before: itemsBefore(ids, item.id, removed) },
+    ])
+    remove.mutate({ id: item.id, message: `Removed “${item.title}”`, detail })
+  }
 }
 
 /**

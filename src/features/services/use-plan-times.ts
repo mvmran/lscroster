@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { supabase } from '@/lib/supabase'
+import { useUndoableRemove } from '@/lib/use-undoable-remove'
 import type { Tables, TablesInsert } from '@/types/database'
 
 export type PlanTime = Tables<'plan_times'>
@@ -37,12 +38,10 @@ export function usePlanTimeMutations(planId: string) {
     onSuccess: invalidate,
   })
 
-  const remove = useMutation({
-    mutationFn: async (id: string) => {
-      const { error } = await supabase.from('plan_times').delete().eq('id', id)
-      if (error) throw new Error(error.message)
-    },
-    onSuccess: invalidate,
+  const remove = useUndoableRemove({
+    table: 'plan_times',
+    keys: [planTimesKey(planId)],
+    scope: planId,
   })
 
   return { add, remove }

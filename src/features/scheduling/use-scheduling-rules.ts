@@ -1,5 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { supabase } from '@/lib/supabase'
+import { PlainError } from '@/lib/undo'
+import { putBackRow, useUndoableRemove } from '@/lib/use-undoable-remove'
 import { fullName } from '@/features/people/person-utils'
 import { normalizePair } from '@/features/scheduling/scheduling-utils'
 import type {
@@ -206,9 +208,12 @@ export function useRecurringUnavailability(personId: string | undefined) {
 
 export function useRecurringUnavailabilityMutations(personId: string) {
   const queryClient = useQueryClient()
+  // Waited for, so Add stays off until the list it checks for repeats is current.
   const invalidate = () => {
-    queryClient.invalidateQueries({ queryKey: schedulingRuleKeys.recurring(personId) })
-    queryClient.invalidateQueries({ queryKey: schedulingRuleKeys.allRecurring })
+    void queryClient.invalidateQueries({ queryKey: schedulingRuleKeys.allRecurring })
+    return queryClient.invalidateQueries({
+      queryKey: schedulingRuleKeys.recurring(personId),
+    })
   }
   const add = useMutation({
     mutationFn: async (
@@ -221,15 +226,20 @@ export function useRecurringUnavailabilityMutations(personId: string) {
     },
     onSuccess: invalidate,
   })
-  const remove = useMutation({
-    mutationFn: async (id: string) => {
-      const { error } = await supabase
+  const remove = useUndoableRemove({
+    table: 'person_recurring_unavailability',
+    keys: [schedulingRuleKeys.recurring(personId), schedulingRuleKeys.allRecurring],
+    putBack: async (row) => {
+      const { data, error } = await supabase
         .from('person_recurring_unavailability')
-        .delete()
-        .eq('id', id)
+        .select('week_of_month')
+        .eq('person_id', row.person_id)
+        .eq('weekday', row.weekday)
       if (error) throw new Error(error.message)
+      // Added again since it was removed: it is back already.
+      if (data.some((r) => r.week_of_month === row.week_of_month)) return
+      await putBackRow('person_recurring_unavailability', row)
     },
-    onSuccess: invalidate,
   })
   return { add, remove }
 }
@@ -287,16 +297,19 @@ export function usePairingMutations(personId: string) {
     },
     onSuccess: invalidate,
   })
-  const remove = useMutation({
-    mutationFn: async (pairing: PersonPairing) => {
+  const remove = useUndoableRemove({
+    table: 'person_pairings',
+    // Every person's list: the other one's shows it too.
+    keys: [['person-pairings'], schedulingRuleKeys.allPairings],
+    // The same pair may have been added again with Strict off; Undo means the
+    // one that was removed, so it takes that one's place.
+    putBack: async (row) => {
       const { error } = await supabase
         .from('person_pairings')
-        .delete()
-        .eq('id', pairing.id)
+        .upsert(row, { onConflict: 'person_a,person_b,kind' })
+      if (error?.code === '23503') throw new PlainError('One of them has since been deleted.')
       if (error) throw new Error(error.message)
-      return pairing.person_a === personId ? pairing.person_b : pairing.person_a
     },
-    onSuccess: invalidate,
   })
   return { add, remove }
 }

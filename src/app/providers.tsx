@@ -3,6 +3,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { ThemeProvider } from 'next-themes'
 import { BrandAccent } from '@/app/brand-accent'
 import { Toaster } from '@/components/ui/sonner'
+import { UndoStack } from '@/components/undo-stack'
 import { AuthProvider } from '@/features/auth/auth-provider'
 
 const queryClient = new QueryClient({
@@ -27,7 +28,12 @@ export function Providers({ children }: { children: ReactNode }) {
         <AuthProvider>
           <BrandAccent />
           {children}
-          <Toaster />
+          <UndoStack />
+          {/* Above the Undo messages, which share the corner. */}
+          <Toaster
+            offset={{ bottom: 'calc(var(--undo-height, 0px) + 24px)' }}
+            mobileOffset={{ bottom: 'calc(var(--undo-height, 0px) + 16px)' }}
+          />
         </AuthProvider>
       </ThemeProvider>
     </QueryClientProvider>

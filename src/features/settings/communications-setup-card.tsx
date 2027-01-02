@@ -34,6 +34,7 @@ import {
 import {
   useAddSetlistRecipient,
   useRemoveSetlistRecipient,
+  type SetlistRecipient,
   useSetlistRecipients,
 } from '@/features/settings/use-setlist-recipients'
 
@@ -144,6 +145,10 @@ function SetlistRecipientsControl() {
     [...chosenTeamIds].reduce((sum, id) => sum + memberCount(id ?? ''), 0)
 
   const onError = (e: Error) => toast.error(e.message)
+  const recipientName = (r: SetlistRecipient) =>
+    r.team_id
+      ? (r.teams?.name ?? 'Team')
+      : `${r.people?.first_name ?? ''} ${r.people?.last_name ?? ''}`.trim()
 
   return (
     <div className="flex flex-col gap-2">
@@ -152,15 +157,20 @@ function SetlistRecipientsControl() {
           {recipients.map((r) => (
             <Badge key={r.id} variant="secondary" className="gap-1 pr-1">
               {r.team_id
-                ? `${r.teams?.name ?? 'Team'} (team · ${memberCount(r.team_id)})`
-                : `${r.people?.first_name ?? ''} ${r.people?.last_name ?? ''}`.trim()}
+                ? `${recipientName(r)} (team · ${memberCount(r.team_id)})`
+                : recipientName(r)}
               <button
                 type="button"
                 aria-label="Remove recipient"
                 title="Remove this recipient"
-                disabled={remove.isPending}
-                onClick={() => remove.mutate(r.id, { onError })}
-                className="hover:bg-muted-foreground/20 rounded-full p-0.5 disabled:opacity-50"
+                onClick={() =>
+                  remove.mutate({
+                    id: r.id,
+                    message: `Removed ${recipientName(r)}`,
+                    detail: 'Set-list email recipients',
+                  })
+                }
+                className="hover:bg-muted-foreground/20 rounded-full p-0.5"
               >
                 <X className="size-3" />
               </button>

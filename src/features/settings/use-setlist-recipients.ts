@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { supabase } from '@/lib/supabase'
+import { useUndoableRemove } from '@/lib/use-undoable-remove'
 
 // The worship set-list distribution list (issue #133): admin-curated people
 // and/or teams the set-list email (with its PDF attachment) goes to. Kept
@@ -47,17 +48,7 @@ export function useAddSetlistRecipient() {
   })
 }
 
+/** Removes at once and offers Undo. */
 export function useRemoveSetlistRecipient() {
-  const queryClient = useQueryClient()
-  return useMutation({
-    mutationFn: async (id: string) => {
-      const { error } = await supabase
-        .from('setlist_recipients')
-        .delete()
-        .eq('id', id)
-      if (error) throw new Error(error.message)
-    },
-    onSuccess: () =>
-      queryClient.invalidateQueries({ queryKey: setlistRecipientsKey }),
-  })
+  return useUndoableRemove({ table: 'setlist_recipients', keys: [setlistRecipientsKey] })
 }

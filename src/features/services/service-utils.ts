@@ -553,3 +553,42 @@ export function parseTagsInput(input: string): string[] {
       .filter(Boolean),
   )]
 }
+
+/**
+ * The order with a put-back item in its old place: after the nearest item it
+ * used to follow that is still there, wherever that one is now, or first if
+ * none is. `before` is what came ahead of it when it was removed, in order.
+ */
+export function restoredOrder(
+  current: readonly string[],
+  id: string,
+  before: readonly string[],
+): string[] {
+  const others = current.filter((other) => other !== id)
+  const previous = before.findLast((other) => others.includes(other))
+  const at = previous === undefined ? 0 : others.indexOf(previous) + 1
+  return [...others.slice(0, at), id, ...others.slice(at)]
+}
+
+export interface RemovedItem {
+  id: string
+  /** What came ahead of it, in order — see `itemsBefore`. */
+  before: string[]
+}
+
+/**
+ * What comes ahead of an item about to be removed, counting the ones already
+ * removed (oldest first) as if they were back: neighbours taken out together
+ * then find their places whichever order they are undone in.
+ */
+export function itemsBefore(
+  current: readonly string[],
+  id: string,
+  removed: readonly RemovedItem[],
+): string[] {
+  let all = [...current]
+  for (const r of removed.toReversed()) {
+    if (!all.includes(r.id)) all = restoredOrder(all, r.id, r.before)
+  }
+  return all.slice(0, Math.max(0, all.indexOf(id)))
+}

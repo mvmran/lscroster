@@ -138,6 +138,7 @@ import { usePlanTimes } from '@/features/services/use-plan-times'
 import { useSongs } from '@/features/services/use-songs'
 import { useChurchSettings } from '@/features/settings/use-church-settings'
 import { invokeFunction } from '@/lib/functions'
+import { finishUndo } from '@/lib/undo'
 
 function offsetLabel(seconds: number) {
   const m = Math.floor(seconds / 60)
@@ -835,7 +836,7 @@ export function PlanPage() {
   const { data: songs } = useSongs()
 
   const reorder = useReorderPlanItems(id ?? '')
-  const deleteItem = useDeletePlanItem(id ?? '')
+  const removeItem = useDeletePlanItem(id ?? '')
   const pinLyrics = usePinPlanLyrics(id ?? '')
   const clearLyricsPins = useClearPlanLyricsPins(id ?? '')
   const updatePlan = useUpdatePlan()
@@ -852,7 +853,6 @@ export function PlanPage() {
   const [templateOpen, setTemplateOpen] = useState(false)
   const [confirmDeletePlan, setConfirmDeletePlan] = useState(false)
   const deleteImpact = usePlanDeleteImpact(confirmDeletePlan ? (id ?? null) : null)
-  const [deletingItem, setDeletingItem] = useState<PlanItem | null>(null)
   const [gateOpen, setGateOpen] = useState(false)
   const [confirmSetlist, setConfirmSetlist] = useState(false)
   const [sendingSetlist, setSendingSetlist] = useState(false)
@@ -987,6 +987,8 @@ export function PlanPage() {
           'No set-list recipients configured — add them under Settings → Communications setup.',
         )
       } else if (res.sent > 0) {
+        // The order has gone out as it stands.
+        finishUndo(plan.id)
         toast.success(
           `Set list emailed to ${res.sent} ${res.sent === 1 ? 'person' : 'people'}`,
         )
@@ -1019,6 +1021,8 @@ export function PlanPage() {
         onSuccess: () => {
           // Issue #17 — notify everyone scheduled when the plan goes live.
           toast.success('Plan published')
+          // Publishing settles what was just removed.
+          finishUndo(plan!.id)
           // Lock each song's lyrics to the version being published (#130) so
           // later edits can't rewrite this plan's lyrics sheet.
           pinLyrics.mutate(undefined, {
@@ -1104,6 +1108,7 @@ export function PlanPage() {
   async function confirmDelete() {
     try {
       const { filesLeft } = await deletePlan.mutateAsync(plan!.id)
+      finishUndo(plan!.id)
       toast.success('Plan deleted')
       if (filesLeft > 0) {
         toast.warning(
@@ -1396,7 +1401,7 @@ export function PlanPage() {
                         arrangementName={info ? arrangementLabel(info) : null}
                         defaultKey={info?.arrangement.song_key}
                         onEdit={() => setItemDialog({ mode: 'edit', item })}
-                        onDelete={() => setDeletingItem(item)}
+                        onDelete={() => removeItem(item, `From the ${formatPlanDate(plan.date)} plan`)}
                       />
                     )
                   })}
@@ -1438,7 +1443,11 @@ export function PlanPage() {
 
       <SchedulingPanel plan={plan} />
 
-      <PlanTimesCard planId={plan.id} canManage={canEdit} />
+      <PlanTimesCard
+        planId={plan.id}
+        planLabel={`From the ${formatPlanDate(plan.date)} plan`}
+        canManage={canEdit}
+      />
       <PlanMediaCard
         planId={plan.id}
         canManage={canEdit}
@@ -1512,35 +1521,6 @@ export function PlanPage() {
           onOpenChange={setTemplateOpen}
         />
       )}
-
-      <AlertDialog
-        open={!!deletingItem}
-        onOpenChange={(open) => !open && setDeletingItem(null)}
-      >
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Remove “{deletingItem?.title}”?</AlertDialogTitle>
-            <AlertDialogDescription>
-              Removes it from this plan only{deletingItem?.kind === 'song' ? '; the song stays in the library' : ''}.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <AlertDialogAction
-              onClick={() => {
-                if (deletingItem) {
-                  deleteItem.mutate(deletingItem.id, {
-                    onError: (e) => toast.error(e.message),
-                  })
-                }
-                setDeletingItem(null)
-              }}
-            >
-              Remove
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
 
       <ConfirmDialog
         open={confirmDeletePlan}

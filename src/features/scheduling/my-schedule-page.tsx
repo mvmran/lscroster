@@ -54,6 +54,7 @@ import {
   formatStartTime,
   todayISODate,
 } from '@/features/services/service-utils'
+import type { Tables } from '@/types/database'
 
 /**
  * For a managed account (issue #89) the row belongs to the managed member, not
@@ -167,6 +168,11 @@ export function DeclineDialog({
     </Dialog>
   )
 }
+
+const blockoutDates = ({ start_date, end_date }: Tables<'blockout_dates'>) =>
+  start_date === end_date
+    ? formatPlanDateShort(start_date)
+    : `${formatPlanDateShort(start_date)} – ${formatPlanDateShort(end_date)}`
 
 export function MySchedulePage() {
   const { data: me, isPending: mePending, isError: meFailed, refetch } = useCurrentPerson()
@@ -350,9 +356,7 @@ export function MySchedulePage() {
                   >
                     <div className="min-w-0 flex-1">
                       <p className="text-sm font-medium">
-                        {blockout.start_date === blockout.end_date
-                          ? formatPlanDateShort(blockout.start_date)
-                          : `${formatPlanDateShort(blockout.start_date)} – ${formatPlanDateShort(blockout.end_date)}`}
+                        {blockoutDates(blockout)}
                         {blockout.person_id !== me?.id && (
                           <span className="text-muted-foreground ml-1 text-xs italic">
                             ({personNameById.get(blockout.person_id)})
@@ -370,8 +374,10 @@ export function MySchedulePage() {
                       size="icon"
                       className="size-8"
                       onClick={() =>
-                        deleteBlockout.mutate(blockout.id, {
-                          onError: (e) => toast.error(e.message),
+                        deleteBlockout.mutate({
+                          id: blockout.id,
+                          message: `Removed blockout ${blockoutDates(blockout)}`,
+                          detail: personNameById.get(blockout.person_id),
                         })
                       }
                       aria-label="Delete blockout"

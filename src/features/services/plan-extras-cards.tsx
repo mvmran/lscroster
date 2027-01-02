@@ -63,9 +63,12 @@ type PrintLayer = 'meaning' | 'chords'
 /** Labelled times (rehearsal, service…) shown in My Schedule and emails. */
 export function PlanTimesCard({
   planId,
+  planLabel,
   canManage,
 }: {
   planId: string
+  /** "From the Sunday 10 January plan", for the Undo message. */
+  planLabel: string
   canManage: boolean
 }) {
   const { data: times, isPending } = usePlanTimes(planId)
@@ -125,7 +128,11 @@ export function PlanTimesCard({
                     size="icon"
                     className="size-8"
                     onClick={() =>
-                      remove.mutate(t.id, { onError: (e) => toast.error(e.message) })
+                      remove.mutate({
+                        id: t.id,
+                        message: `Removed ${t.label} ${formatStartTime(t.start_time) ?? ''}`,
+                        detail: planLabel,
+                      })
                     }
                     aria-label={`Remove ${t.label}`}
                     title="Remove this time from the plan"

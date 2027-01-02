@@ -4,6 +4,8 @@
 @import "@fontsource-variable/geist";
 
 @custom-variant dark (&:is(.dark *));
+/* A phone, upright or on its side. */
+@custom-variant compact (@media (width < 40rem) or (height < 30rem));
 
 @theme inline {
     --font-heading: var(--font-sans);
@@ -140,4 +142,18 @@
   html {
     @apply font-sans;
     }
+}
+/* The Undo messages' time line (components/undo-stack.tsx). Stepped, not
+   sliding, for anyone who has asked for less motion. */
+@keyframes undo-line {
+    from { transform: scaleX(0); }
+    to { transform: scaleX(1); }
+}
+.undo-line {
+    animation-name: undo-line;
+    animation-timing-function: linear;
+    animation-fill-mode: both;
+}
+@media (prefers-reduced-motion: reduce) {
+    .undo-line { animation-timing-function: steps(10, end); }
 }

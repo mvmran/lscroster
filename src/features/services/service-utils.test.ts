@@ -5,7 +5,10 @@ import {
   arrangementSongTitle,
   buildLyricsSheet,
   chosenReferenceUrl,
+  itemsBefore,
   recordingLabel,
+  restoredOrder,
+  type RemovedItem,
   comparePlansByDateTime,
   findClashingPlans,
   lyricsSheetMeta,
@@ -489,5 +492,44 @@ describe('playableUrl', () => {
     expect(playableUrl('youtu.be/abc')).toBeNull()
     expect(playableUrl('')).toBeNull()
     expect(playableUrl(null)).toBeNull()
+  })
+})
+
+describe('restoredOrder', () => {
+  it('puts an item back where it was', () => {
+    expect(restoredOrder(['a', 'c', 'b'], 'b', ['a'])).toEqual(['a', 'b', 'c'])
+    expect(restoredOrder(['b', 'c', 'a'], 'a', [])).toEqual(['a', 'b', 'c'])
+  })
+
+  it('follows the item it used to follow, when the list was reordered since', () => {
+    expect(restoredOrder(['c', 'a', 'd', 'b'], 'b', ['a'])).toEqual(['c', 'a', 'b', 'd'])
+  })
+
+  it('skips neighbours removed since, so two undone in either order come right', () => {
+    // a b c d, with b then c removed; b was gone by the time c was.
+    expect(restoredOrder(['a', 'd', 'c'], 'c', ['a', 'b'])).toEqual(['a', 'c', 'd'])
+    expect(restoredOrder(['a', 'c', 'd', 'b'], 'b', ['a'])).toEqual(['a', 'b', 'c', 'd'])
+  })
+})
+
+describe('itemsBefore', () => {
+  it('lets neighbours removed in any order be undone in any order', () => {
+    const start = ['a', 'b', 'c', 'd', 'e']
+    const orders = ['bcd', 'bdc', 'cbd', 'cdb', 'dbc', 'dcb'].map((o) => o.split(''))
+    for (const out of orders) {
+      const removed: RemovedItem[] = []
+      let list = start
+      for (const id of out) {
+        removed.push({ id, before: itemsBefore(list, id, removed) })
+        list = list.filter((other) => other !== id)
+      }
+      for (const back of orders) {
+        let restored = list
+        for (const id of back) {
+          restored = restoredOrder(restored, id, removed.find((r) => r.id === id)!.before)
+        }
+        expect(restored).toEqual(start)
+      }
+    }
   })
 })

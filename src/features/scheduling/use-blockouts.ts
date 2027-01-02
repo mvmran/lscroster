@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { supabase } from '@/lib/supabase'
+import { useUndoableRemove } from '@/lib/use-undoable-remove'
 import type { TablesInsert } from '@/types/database'
 
 export const blockoutKeys = {
@@ -55,16 +56,7 @@ export function useCreateBlockout() {
   })
 }
 
+/** Removes at once and offers Undo. */
 export function useDeleteBlockout() {
-  const invalidate = useInvalidateBlockouts()
-  return useMutation({
-    mutationFn: async (id: string) => {
-      const { error } = await supabase
-        .from('blockout_dates')
-        .delete()
-        .eq('id', id)
-      if (error) throw new Error(error.message)
-    },
-    onSuccess: invalidate,
-  })
+  return useUndoableRemove({ table: 'blockout_dates', keys: [blockoutKeys.all] })
 }
