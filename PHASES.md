@@ -204,6 +204,37 @@ docs only).
 
 ---
 
+## Batch: Undo instead of asking, 1 of 3 — 2027-01-02
+Asked for by the user: removing something small happens at once, and a message with
+Undo and a 10-second line replaces the confirm dialog. The removal is already saved
+when the message shows; only the chance to take it back is timed, so a closed
+browser loses nothing but the Undo.
+- [x] **Batch 1, in the browser only:** order-of-service items, plan times, blockouts,
+  pairings, recurring unavailability, set-list recipients. `lib/undo.ts` (the
+  messages, outside React), `lib/use-undoable-remove.ts`, `components/undo-stack.tsx`.
+- [ ] **Batch 2:** assignments — remove, Cancel unsent and Replace — with the
+  cancellation email held until the message closes. Needs a server-side waiting list
+  and a per-minute check, as the browser may be gone by then.
+- [ ] **Batch 3:** team members, team access, conditional rules, plan and permission
+  templates, notices, plan and song attachments; and a daily sweep for files no row
+  points at.
+- **Decided (user):** plans, songs, arrangements, teams, positions, service types,
+  people and projection API keys keep their dialog. Three messages of a kind and five
+  in all (five for assignments). Publishing, deleting or emailing a plan ends its own.
+- [x] **Recurring unavailability** could be added twice. The form now refuses an exact
+  repeat; overlapping ones ("Every Sunday", "1st Sunday") are both allowed. Form only,
+  no constraint (user's choice), so repeats already saved stay until removed.
+- Verified: two playtest rounds in headless Chromium on the local stack (by agents
+  that hadn't seen the code), the user's own review, `/code-review high` (six
+  findings, all fixed and each tried in the browser), `npm run ci`.
+- [ ] Left as they are: Tab doesn't reach the messages while a dialog is open; after
+  Undo by keyboard the focus goes to the top of the page; the × beside a set-list
+  recipient is small for a finger (older).
+- Upgrade: nothing to do; no migration or function change. Worth telling the team
+  that removing these no longer asks.
+
+---
+
 ## Batch: review leftovers — 2027-01-02 (20270101105246)
 The unverified findings left open by the October reviews, checked against the code.
 Ten fixed here; the rest are ticked or explained where they were listed.
@@ -247,7 +278,7 @@ Ten fixed here; the rest are ticked or explained where they were listed.
 
 ## Open items — 2027-01-02
 - [ ] **Release v1.1.2?** Everything since `v1.1.1` (sign-in follows the email,
-  additional addresses, the demo's member login, the review-leftovers batch) is on
+  additional addresses, the demo's member login, the review-leftovers batch, Undo) is on
   `main` and deployed but not tagged. Regenerate both manual PDFs after tagging (the version is printed in
   them) and upload the Demo Church one to the demo's `notices` bucket.
 - [ ] `supabase/seed.sql` (local only) grants the whole of `people_directory` to

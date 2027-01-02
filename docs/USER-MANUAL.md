@@ -152,6 +152,7 @@ says who, directly under its heading.
 | Put a document on everyone's Home screen | [§12.12](#1212-put-a-document-on-the-notice-board) |
 | Print a run sheet or lyrics sheet | [§11.4](#114-printing-and-pdf-run-sheets) |
 | Move things in a list (mouse or phone) | [§4.6](#46-reordering-lists) |
+| Put back something I removed by mistake | [§4.8](#48-undoing-a-removal) |
 | A word I don't recognise | [Glossary](#a-glossary) |
 | Something isn't working | [Troubleshooting](#c-troubleshooting--faq) |
 
@@ -564,6 +565,31 @@ The **Sounds** card shows:
 
 If you leave the page with changes unsaved, LSCroster asks first.
 
+## 4.8 Undoing a removal
+
+Some things are removed straight away, without asking first, and a message at
+the bottom right offers **Undo** for 10 seconds:
+
+- items in a plan's order of service, and plan times;
+- blockouts;
+- regular unavailability and pairings on a person's page;
+- set-list recipients.
+
+**Undo** puts back exactly what was there, in the same place. The line along the
+bottom of the message shows the time left; rest the mouse on it to pause (up to
+30 seconds). Press **×** to close it sooner.
+
+- The messages stay while you move around LSCroster. Reloading the page, closing
+  the browser or signing out ends them, and what you removed stays removed.
+- You can have up to three for one kind of thing, and five altogether. After
+  that, the oldest closes early.
+- On a phone you see the latest one; tap **+1 more** to see the others.
+- Publishing or deleting a plan, or emailing its set list, closes that plan's
+  messages.
+- If Undo can't get through, the message stays with **Try again**.
+
+Anything bigger — a plan, a song, a team, a person — still asks first.
+
 ---
 
 # 5. People
@@ -905,7 +931,8 @@ been unlinked from the song, a note says so and the song's Default shows.
 
 **Editing or removing.** Use the **⋯** at the end of an item → **Edit** or
 **Remove**. A song also has a **pen** button beside its **⋯**, for the edit you
-make most — Remove stays in the menu, out of the way of a quick tap. With a
+make most — Remove stays in the menu, out of the way of a quick tap. Removing
+doesn't ask first; press **Undo** if you didn't mean it (§4.8). With a
 mouse, you can also double-click any item to edit it.
 
 **Reordering.** With a mouse, drag an item from anywhere on its row to move it
@@ -942,7 +969,7 @@ time for this plan only; **Use default** puts the service type's time back.
 
 The **Times** card lists the times that matter for this plan — for example
 *Rehearsal 8:30am* and *Service 10:00am*. Type a label and a time and press
-**Add**. These times appear in scheduling emails and in My Schedule, so people
+**Add**; the bin button removes one, with **Undo** (§4.8). These times appear in scheduling emails and in My Schedule, so people
 know when to arrive. If a plan has no times, emails use the service type's start
 time.
 
@@ -1301,7 +1328,7 @@ position instead.
 - **Scheduling status** — Active, *On a break* (not suggested) or Pending;
 - **Max per month**, **Target per month** and **Max in a row**;
 - **Regular unavailability** — e.g. *every* or *the 1st/last* Sunday of the
-  month;
+  month (the same one can't be added twice);
 - **Pairings** — *Prefers to serve with* (Suggest roster leans towards putting
   the two on together) or *Avoid serving with* (a warning when both are on; with
   **Strict**, an error before publishing, and Suggest roster never pairs them).
@@ -1486,7 +1513,8 @@ away, so they can find someone else — please do it as early as you can.
 **Blockouts.** In **My Schedule → Blockouts**, press **Add blockout**, choose
 the start and end dates and, optionally, a reason (e.g. "Away on holidays").
 People rostering your teams see a **Blocked out** warning for those dates, and
-the auto-scheduler skips you. Remove a blockout with its bin button. If you
+the auto-scheduler skips you. Remove a blockout with its bin button; **Undo**
+puts it back (§4.8). If you
 manage someone else's account, you can add blockouts for them too.
 
 > **Tip** — If you're away on a regular pattern (e.g. every first Sunday), ask a
