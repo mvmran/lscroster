@@ -261,6 +261,9 @@ plan. It normally goes from the browser that removed them, a few seconds later; 
 that browser was closed, or the send failed, a job that runs every minute sends it.
 **Without the secrets that email is lost**, so don't skip this step.
 
+The hourly job also tidies storage: a photo, attachment or notice file that nothing in
+the app has used for a day is deleted. Don't keep files of your own in those buckets.
+
 Check the job is registered:
 
 ```bash

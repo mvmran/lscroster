@@ -204,6 +204,30 @@ docs only).
 
 ---
 
+## Batch: Undo for small records and files, 3 of 3 — 2027-01-02 (20270102041322)
+- [x] **Team members, team access, conditional rules, plan and permission templates,
+  notices, plan and song attachments** go at once, with Undo. Rows with children (a
+  member's positions, a rule's effects and mutes, a template's contents) are returned
+  by the delete itself and put back by `put_back_removed()`, one transaction under the
+  caller's RLS; what has been deleted since is skipped or blanked, as the cascade would.
+- [x] **Files** are deleted when the message closes, and only if the row is still gone.
+  A closed browser leaves one behind, so the hourly job deletes files unlinked for 24
+  hours (`unlinked_files`, `unlinked_files_due()`). Not `church-logo`.
+- [x] Undo refuses, and says why, when the person has been given other access since, a
+  new template has the name, the file has gone, or the one pressing it has lost access.
+- [x] Scheduling rules wrap on a phone, where they were cut off (user).
+- Verified: API checks as each role; the sweep through `reminders`; one playtest round
+  by an agent that hadn't seen the code; the user's own review; `/code-review high`
+  (four findings, all fixed and each tried); `npm run ci`. Nobody has retested the
+  review fixes but the author.
+- [ ] Left as they are: deleting a song, arrangement or team leaves its open messages
+  up (their Undo says why it can't); a member put back without a position deleted since
+  isn't told so; if the answer to a removal is lost on the way, the app says it failed.
+- Upgrade: `db push`, deploy `reminders`, then the bundle. Files put into those four
+  buckets by hand are deleted after a day (UPGRADE.md step 3).
+
+---
+
 ## Batch: Undo for people on a plan, 2 of 3 — 2027-01-02 (20270102023825)
 - [x] **Remove, Cancel unsent and Replace** (plan page, Matrix) happen at once, with
   Undo. The row goes to `assignment_removals` whole (answer, token), with the names
@@ -244,9 +268,7 @@ browser loses nothing but the Undo.
   pairings, recurring unavailability, set-list recipients. `lib/undo.ts` (the
   messages, outside React), `lib/use-undoable-remove.ts`, `components/undo-stack.tsx`.
 - [x] **Batch 2:** assignments — see the entry above.
-- [ ] **Batch 3:** team members, team access, conditional rules, plan and permission
-  templates, notices, plan and song attachments; and a daily sweep for files no row
-  points at.
+- [x] **Batch 3:** small records with children, and files — see the entry above.
 - **Decided (user):** plans, songs, arrangements, teams, positions, service types,
   people and projection API keys keep their dialog. Three messages of a kind and five
   in all (five for assignments). Publishing, deleting or emailing a plan ends its own.
@@ -307,7 +329,7 @@ Ten fixed here; the rest are ticked or explained where they were listed.
 
 ## Open items — 2027-01-02
 - [ ] **Release v1.1.2?** Everything since `v1.1.1` (sign-in follows the email,
-  additional addresses, the demo's member login, the review-leftovers batch, Undo for small removals and people) is on
+  additional addresses, the demo's member login, the review-leftovers batch, Undo for removals) is on
   `main` and deployed but not tagged. Regenerate both manual PDFs after tagging (the version is printed in
   them) and upload the Demo Church one to the demo's `notices` bucket.
 - [ ] `supabase/seed.sql` (local only) grants the whole of `people_directory` to

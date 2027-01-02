@@ -79,6 +79,11 @@ that step, do it now. This lists both if they are there:
 npx supabase db query --linked "select name from vault.secrets where name like 'reminders_%'"
 ```
 
+Also since `v1.1.1`, the hourly job deletes files in the `photos`, `song-attachments`,
+`plan-attachments` and `notices` buckets that nothing in the app has used for a day.
+If you have put files there by hand, through the Supabase dashboard, move them out
+before you deploy the functions.
+
 ### 4. Redeploy the Edge Functions
 
 ```bash

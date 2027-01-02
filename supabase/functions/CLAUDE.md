@@ -2,7 +2,7 @@
 
 ## Scheduled jobs (reminders, nudges, roster-status digest)
 
-Reminders: an hourly `pg_cron` job (`lscroster-reminders`, created in migration 0004) calls the `reminders` Edge Function via `pg_net`, reading the function URL and a shared secret from **Vault** (`reminders_function_url`, `reminders_cron_secret`); the function checks the `x-cron-secret` header against its `CRON_SECRET` env. It runs three jobs off the one hourly schedule: at the **9am** hour (church timezone) it nudges unanswered requests after `church_settings.request_nudge_days` and reminds confirmed people `reminder_days_before` days out (idempotent via `nudged_at`/`reminded_at`; a send that fails clears them again, and a failed nudge restores the old `token_hash`, so the next run retries and the person's existing link keeps working); at the **8pm** hour it emails the "upcoming roster status" digest (issue #117) to everyone with a team grant (any level — viewer, scheduler, manager) and to admins (a coordinator only qualifies through a grant), covering `church_settings.roster_status_weeks` weeks ahead and scoped to each recipient's teams (admins see all), which its intro names. A `0` setting disables that job. An admin can run any job on demand from Settings → Scheduled jobs ("(send now)"), which calls the `run-scheduled-job` function (admin-only); it POSTs the `reminders` function `{ force: true, only: <job> }` in the background. No new cron/Vault secret — it reuses the existing hourly job and `CRON_SECRET`. The digest's pie chart is rendered by **QuickChart.io** (an `<img>` whose URL encodes only the aggregate category counts — no personal data — because email clients can't render inline SVG reliably); the RAG-coloured table is the authoritative data and stands alone if the image is blocked.
+Reminders: an hourly `pg_cron` job (`lscroster-reminders`, created in migration 0004) calls the `reminders` Edge Function via `pg_net`, reading the function URL and a shared secret from **Vault** (`reminders_function_url`, `reminders_cron_secret`); the function checks the `x-cron-secret` header against its `CRON_SECRET` env. It runs three email jobs off the one hourly schedule: at the **9am** hour (church timezone) it nudges unanswered requests after `church_settings.request_nudge_days` and reminds confirmed people `reminder_days_before` days out (idempotent via `nudged_at`/`reminded_at`; a send that fails clears them again, and a failed nudge restores the old `token_hash`, so the next run retries and the person's existing link keeps working); at the **8pm** hour it emails the "upcoming roster status" digest (issue #117) to everyone with a team grant (any level — viewer, scheduler, manager) and to admins (a coordinator only qualifies through a grant), covering `church_settings.roster_status_weeks` weeks ahead and scoped to each recipient's teams (admins see all), which its intro names. A `0` setting disables that job. An admin can run any job on demand from Settings → Scheduled jobs ("(send now)"), which calls the `run-scheduled-job` function (admin-only); it POSTs the `reminders` function `{ force: true, only: <job> }` in the background. No new cron/Vault secret — it reuses the existing hourly job and `CRON_SECRET`. The digest's pie chart is rendered by **QuickChart.io** (an `<img>` whose URL encodes only the aggregate category counts — no personal data — because email clients can't render inline SVG reliably); the RAG-coloured table is the authoritative data and stands alone if the image is blocked.
 
 ## Cancellation emails (`_shared/removals.ts`, 20270102023825)
 
@@ -16,6 +16,17 @@ job, which runs every minute and calls only when one is due, with the hourly job
 secrets. Once claimed, `restore_assignments()` refuses. Everything the email says is in
 `details`, so it still goes after its plan, team or position is deleted. A claim ten
 minutes old is from a run that died, and is taken again. Rows go a day after they finish.
+
+## Unlinked files (`_shared/unlinked-files.ts`, 20270102041322)
+
+Every scheduled `reminders` pass (not "send now") ends with `sweepUnlinkedFiles()`:
+after the emails, because storage can be slow and they get only that hour.
+`unlinked_files_due()` notes files in `photos`, `song-attachments`, `plan-attachments`
+and `notices` that no row names, forgets any that are named again, and returns those
+noted over 24 hours ago, 200 at most. The note's age counts, not the file's: an old
+file just removed may still be put back by Undo. A new column that holds a path in one
+of those buckets has to be added to it, or its files are deleted. Not `church-logo`,
+which is public and stored as full URLs.
 
 ## generate-meaning + lyrics-assist (optional, per instance)
 

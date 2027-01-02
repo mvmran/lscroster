@@ -574,7 +574,11 @@ the bottom right offers **Undo** for 10 seconds:
 - blockouts;
 - regular unavailability and pairings on a person's page;
 - set-list recipients;
-- people on a plan: removed, replaced, or taken off with **Cancel unsent** (§8.1).
+- people on a plan: removed, replaced, or taken off with **Cancel unsent** (§8.1);
+- team members, with the positions they fill, and team access;
+- conditional rules (§8.4);
+- plan templates and permission templates;
+- notices, and attachments on a plan or a song.
 
 **Undo** puts back exactly what was there, in the same place. The line along the
 bottom of the message shows the time left; rest the mouse on it to pause (up to
@@ -596,6 +600,10 @@ closes, so an Undo in time means they never hear of it. The message says so
 (*Peter will be emailed when this closes*), then tells you when it has gone. If you
 close the browser first, LSCroster still sends it within a couple of minutes, and
 an email that fails is tried again until the day of the service.
+
+**Files** — a PDF notice or an attachment — disappear for everyone at once, and the
+file itself is deleted when the message closes. After that it can't be restored, so
+keep your own copy of anything you might need again.
 
 Anything bigger — a plan, a song, a team, a person — still asks first.
 
@@ -748,7 +756,7 @@ permissions.
 **Team access.** On the person's page, the **Team access** card → **Add teams**
 → pick one or more teams and a level. You can also do it from a team's page →
 **Team access** → **Add person**. Change the level with the dropdown beside each
-team, or remove it.
+team, or remove it with the **×**; **Undo** (§4.8) gives it back.
 
 | Level | Can |
 | --- | --- |
@@ -896,7 +904,8 @@ the date and start time. The copy is a new draft with the whole order of
 service.
 
 **Templates.** From a plan's **⋯** menu → **Templates…**, type a new name to
-save the plan as a template, or pick an existing one to overwrite or delete it.
+save the plan as a template, or pick an existing one to overwrite it. The
+bin beside a template deletes it, with **Undo** (§4.8).
 A template keeps the plan's order of service, its times and its per-position
 minimums; overwriting replaces all of them at once, and if the save fails the
 template stays exactly as it was. Templates appear under *Start from* in the
@@ -987,7 +996,7 @@ time.
 **Attachments** — files for this plan (run sheets, notice slides, readings), up
 to 25 MB each. Anyone who can see the plan can download them; people with
 *Attach plan files* can upload and delete them (**Upload file**). Deleting one
-asks first — the file is gone for good.
+offers **Undo** (§4.8); after that the file is gone for good.
 
 **Notes** — anything the team should know about this service. Type in the Notes
 box and press **Save notes**. The notes are included in the set-list email.
@@ -1122,7 +1131,8 @@ The **Arrangements** card has one tab per arrangement. Each has:
   one of them for the song (the first, unless changed in the plan's song box),
   and that one is the **Listen** link on the plan and in the set-list email;
 - its **Lyrics** (§7.3) and **attachments** — charts, recordings or PDFs (up to
-  25 MB, **Upload file**). Deleting one asks first — the file is gone for good.
+  25 MB, **Upload file**). Deleting one offers **Undo** (§4.8); after that the file is
+  gone for good.
 
 **Add arrangement** creates another version of the song with its own key and
 lyrics; it starts with a copy of the Default arrangement's lyrics.
@@ -1431,6 +1441,8 @@ Build it as a sentence:
 - **How strict:** *Required* (blocks publishing, with an override) or
   *Preferred* (a warning only).
 - **Applies to** one service type or all of them.
+- The switch beside a rule turns it off and on; the bin deletes it, with **Undo**
+  (§4.8).
 
 <figure>
   <img src="screenshots/manual/conditional-rule.png" width="560"
@@ -2045,7 +2057,7 @@ Technical details are in
 
 **Permission templates** (admins and coordinators) — named sets of permissions,
 such as "Song librarian" or "Service planner", to apply from a person's page in
-one step (§5.5). Create, edit or delete them here; changing a template never
+one step (§5.5). Create, edit or delete them here (deleting offers **Undo**, §4.8); changing a template never
 changes people it was already applied to.
 
 **Deletion safety** — two switches, **Allow deleting people** and **Allow
@@ -2116,9 +2128,9 @@ newest appears first, and the card is hidden on Home while the board is empty.
 - **Add a link** — choose **Link**, type the description, paste the **Web
   address** (`http://` or `https://`) and press **Add link**. The list shows the
   site's name under it.
-- **Remove** — press the **×** beside a notice and confirm. The notice (and its
-  PDF, if it has one) is removed for everyone and can't be restored, so keep
-  your own copy.
+- **Remove** — press the **×** beside a notice. It goes for everyone at once, with
+  **Undo** for 10 seconds (§4.8). After that a PDF can't be restored, so keep your
+  own copy.
 - **Change** — there's no edit: add the new version and remove the old one.
 
 Everyone who can sign in can open what's on the board; people who aren't signed
