@@ -573,7 +573,8 @@ the bottom right offers **Undo** for 10 seconds:
 - items in a plan's order of service, and plan times;
 - blockouts;
 - regular unavailability and pairings on a person's page;
-- set-list recipients.
+- set-list recipients;
+- people on a plan: removed, replaced, or taken off with **Cancel unsent** (§8.1).
 
 **Undo** puts back exactly what was there, in the same place. The line along the
 bottom of the message shows the time left; rest the mouse on it to pause (up to
@@ -581,12 +582,20 @@ bottom of the message shows the time left; rest the mouse on it to pause (up to
 
 - The messages stay while you move around LSCroster. Reloading the page, closing
   the browser or signing out ends them, and what you removed stays removed.
-- You can have up to three for one kind of thing, and five altogether. After
-  that, the oldest closes early.
+- You can have up to three for one kind of thing (five for people on a plan), and
+  five altogether. After that, the oldest closes early.
 - On a phone you see the latest one; tap **+1 more** to see the others.
-- Publishing or deleting a plan, or emailing its set list, closes that plan's
-  messages.
-- If Undo can't get through, the message stays with **Try again**.
+- Publishing or deleting a plan, sending its requests, or emailing its set list,
+  closes that plan's messages.
+- If Undo can't get through, the message stays with **Try again**. If it can't be
+  undone any more, it says why.
+
+**When someone is taken off a plan** and had already been emailed about it, they
+are told by email that they're no longer needed — but only once the message
+closes, so an Undo in time means they never hear of it. The message says so
+(*Peter will be emailed when this closes*), then tells you when it has gone. If you
+close the browser first, LSCroster still sends it within a couple of minutes, and
+an email that fails is tried again until the day of the service.
 
 Anything bigger — a plan, a song, a team, a person — still asks first.
 
@@ -1298,7 +1307,7 @@ this service type, and under each team its positions and who's scheduled.
 3. The person is added as **Not sent**.
 4. When you've finished the roster, press **Send N requests** at the top of the
    People card to email everyone not asked yet. **Cancel unsent** removes everyone
-   you added but haven't emailed — it names them and asks first. The Matrix has
+   you added but haven't emailed, with one **Undo** for all of them (§4.8). The Matrix has
    the same button at the top of each service's column.
 
 Each scheduled person has a **⋯** menu:
@@ -1306,10 +1315,13 @@ Each scheduled person has a **⋯** menu:
 | Action | What it does |
 | --- | --- |
 | **Find replacement** | For someone who declined — suggests who could fill the spot. |
-| **Replace…** | Swap in someone else (the previous person is notified if they'd been emailed). |
+| **Replace…** | Swap in someone else (the previous person is notified if they'd been emailed). **Undo** swaps them back, until the new person has been asked. |
 | **Send email** | Send (or resend) this one person's request. |
-| **Remove and Notify** | Take them off and email them that they're no longer needed. Asks first — the email goes straight away. |
+| **Remove and Notify** | Take them off and email them that they're no longer needed. The email goes when the **Undo** message closes (§4.8); none goes for a service that has been. |
 | **Remove** | Take them off without an email (for people who were never sent a request). |
+
+Adding someone back to the position you just took them from counts as an Undo: they
+keep the answer they gave, and no email goes.
 
 **Teams and members.** A team's page (**Teams** → the team) lists its
 **Positions** and **Members**. Managers, coordinators and admins can add a
@@ -1513,7 +1525,8 @@ away, so they can find someone else — please do it as early as you can.
 **Blockouts.** In **My Schedule → Blockouts**, press **Add blockout**, choose
 the start and end dates and, optionally, a reason (e.g. "Away on holidays").
 People rostering your teams see a **Blocked out** warning for those dates, and
-the auto-scheduler skips you. Remove a blockout with its bin button; **Undo**
+the auto-scheduler skips you. Dates that overlap a blockout you already have are
+refused. Remove a blockout with its bin button; **Undo**
 puts it back (§4.8). If you
 manage someone else's account, you can add blockouts for them too.
 

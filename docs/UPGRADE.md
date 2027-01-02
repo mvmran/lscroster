@@ -69,6 +69,16 @@ Migrations are additive and re-runnable; applying them to a database that alread
 has some of them is a no-op for those. Nothing is dropped without it being called
 out in the release notes.
 
+Upgrading from `v1.1.1` or earlier: the email telling someone they've been taken off
+a plan now waits for the Undo message to close, and a job sends it if the browser
+has gone. That job needs the two Vault secrets from
+[SETUP.md Step 7](SETUP.md#step-7--switch-on-the-scheduled-emails). If you skipped
+that step, do it now. This lists both if they are there:
+
+```bash
+npx supabase db query --linked "select name from vault.secrets where name like 'reminders_%'"
+```
+
 ### 4. Redeploy the Edge Functions
 
 ```bash

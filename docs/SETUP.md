@@ -256,18 +256,24 @@ That switches on three things, each of which you can retime or turn off from
 reminders before a service, and a daily roster-status digest for admins and anyone
 with access to a team.
 
+The same two secrets back up the email telling someone they've been taken off a
+plan. It normally goes from the browser that removed them, a few seconds later; if
+that browser was closed, or the send failed, a job that runs every minute sends it.
+**Without the secrets that email is lost**, so don't skip this step.
+
 Check the job is registered:
 
 ```bash
 npx supabase db query --linked "select jobname, schedule, active from cron.job"
 ```
 
-You should see `lscroster-reminders` on `0 * * * *`, active. After the next
+You should see `lscroster-reminders` on `0 * * * *` and
+`lscroster-assignment-removals` on `* * * * *`, both active. After the next
 whole hour passes, this confirms it actually called the function and that your
 two secrets match:
 
 ```bash
-npx supabase db query --linked "select d.status, r.status_code, r.content from cron.job_run_details d left join net._http_response r on true order by d.start_time desc limit 1"
+npx supabase db query --linked "select d.status, r.status_code, r.content from cron.job_run_details d join cron.job j on j.jobid = d.jobid and j.jobname = 'lscroster-reminders' left join net._http_response r on true order by d.start_time desc limit 1"
 ```
 
 `succeeded` with a `200` is what you want. A `401` means `reminders_cron_secret`

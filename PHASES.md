@@ -204,6 +204,37 @@ docs only).
 
 ---
 
+## Batch: Undo for people on a plan, 2 of 3 — 2027-01-02 (20270102023825)
+- [x] **Remove, Cancel unsent and Replace** (plan page, Matrix) happen at once, with
+  Undo. The row goes to `assignment_removals` whole (answer, token), with the names
+  and times its email needs, and no foreign key to the plan, team or position: deleting
+  those must not lose the email. `remove_assignments`, `replace_assignment` and
+  `restore_assignments` are the only way in, and check `can_schedule_team()`.
+- [x] **The cancellation email waits** for the message to close. The browser asks
+  `cancel-assignment` to send; `lscroster-assignment-removals` (every minute) has
+  `reminders` send what no browser did, after 60 s, and retries a failed send (5 min,
+  doubling to 6 h) until the service day. Claiming a row first means an Undo and a
+  send can't both win. None goes for a service that has been (user).
+- [x] **Adding someone back** to the slot they were just taken from is an Undo, by a
+  trigger on insert: they keep their answer and link, and no email goes.
+- [x] A request or nudge that fails after its person was removed corrects the copy
+  Undo would put back (`correct_removed_assignment`).
+- [x] **Blockouts** could overlap or repeat. Add blockout refuses it, naming the clash,
+  and checks the server as it saves; no constraint (user's choice), so two saves at the
+  same instant could still get through, and old overlaps stay until removed.
+- [x] On the way: Replace on the Matrix offered the person being replaced; Add blockout
+  kept cancelled dates; a Matrix column's buttons showed through the team name row.
+- Verified: API checks as each role; sends, failures and retries with Resend faked; two
+  playtest rounds in headless Chromium by agents that hadn't seen the code; the user's
+  own review; `/code-review high` twice (nine findings, then four; all fixed);
+  `npm run ci`. Nobody has retested the review fixes but the author.
+- Upgrade: `db push`, then deploy `cancel-assignment`, `reminders`, `send-requests` and
+  the others that share their helpers, then the bundle. A tab still on the old bundle
+  keeps working. **The two Vault secrets of SETUP Step 7 now matter for cancellations**
+  (UPGRADE.md step 3).
+
+---
+
 ## Batch: Undo instead of asking, 1 of 3 — 2027-01-02
 Asked for by the user: removing something small happens at once, and a message with
 Undo and a 10-second line replaces the confirm dialog. The removal is already saved
@@ -212,9 +243,7 @@ browser loses nothing but the Undo.
 - [x] **Batch 1, in the browser only:** order-of-service items, plan times, blockouts,
   pairings, recurring unavailability, set-list recipients. `lib/undo.ts` (the
   messages, outside React), `lib/use-undoable-remove.ts`, `components/undo-stack.tsx`.
-- [ ] **Batch 2:** assignments — remove, Cancel unsent and Replace — with the
-  cancellation email held until the message closes. Needs a server-side waiting list
-  and a per-minute check, as the browser may be gone by then.
+- [x] **Batch 2:** assignments — see the entry above.
 - [ ] **Batch 3:** team members, team access, conditional rules, plan and permission
   templates, notices, plan and song attachments; and a daily sweep for files no row
   points at.
@@ -278,7 +307,7 @@ Ten fixed here; the rest are ticked or explained where they were listed.
 
 ## Open items — 2027-01-02
 - [ ] **Release v1.1.2?** Everything since `v1.1.1` (sign-in follows the email,
-  additional addresses, the demo's member login, the review-leftovers batch, Undo) is on
+  additional addresses, the demo's member login, the review-leftovers batch, Undo for small removals and people) is on
   `main` and deployed but not tagged. Regenerate both manual PDFs after tagging (the version is printed in
   them) and upload the Demo Church one to the demo's `notices` bucket.
 - [ ] `supabase/seed.sql` (local only) grants the whole of `people_directory` to
