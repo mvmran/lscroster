@@ -146,10 +146,14 @@ export function onePerInbox(
  * has a usable address. The person's own additional addresses are added either
  * way; the managing member's aren't, as they can add any they want to the
  * person they manage.
+ *
+ * A managing member who can't be read counts as none, unless `strict`: then it
+ * throws, for a caller that can try again later.
  */
 export async function resolveRecipient(
   admin: SupabaseClient,
   person: PersonForRouting,
+  { strict = false } = {},
 ): Promise<ResolvedRecipient | null> {
   if (person.email) {
     return {
@@ -159,11 +163,12 @@ export async function resolveRecipient(
     }
   }
   if (person.managed_by_person_id) {
-    const { data: manager } = await admin
+    const { data: manager, error } = await admin
       .from('people')
       .select('first_name, email, status, auth_user_id, managed_by_person_id, managed_accepted_at')
       .eq('id', person.managed_by_person_id)
       .maybeSingle()
+    if (error && strict) throw new Error(`Managing member unreadable: ${error.message}`)
     if (manager?.email && isEmailableActive(manager)) {
       return {
         emails: withAdditional(manager.email as string, person.additional_emails),

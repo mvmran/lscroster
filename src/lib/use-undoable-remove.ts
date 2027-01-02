@@ -1,7 +1,7 @@
 import { hashKey, useMutation, useQueryClient, type QueryKey } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import { supabase } from '@/lib/supabase'
-import { DOUBLE_TAP_MS, PlainError, reasonFor, showUndo } from '@/lib/undo'
+import { DOUBLE_TAP_MS, FinalError, PlainError, reasonFor, showUndo } from '@/lib/undo'
 import type { Tables } from '@/types/database'
 
 /** Tables whose rows nothing else points at, so putting one back is an insert. */
@@ -37,7 +37,7 @@ export async function putBackRow<T extends UndoableTable>(
   // Already there: an earlier try that got through without its answer, or
   // someone has added the same thing since.
   if (!error || error.code === '23505') return
-  if (error.code === '23503') throw new PlainError('What it belonged to has since been deleted.')
+  if (error.code === '23503') throw new FinalError('What it belonged to has since been deleted.')
   throw new Error(error.message)
 }
 
@@ -102,7 +102,13 @@ export function useUndoableRemove<T extends UndoableTable>({
         message,
         detail,
         undo: async () => {
-          await (putBack ? putBack(row) : putBackRow(table, row))
+          try {
+            await (putBack ? putBack(row) : putBackRow(table, row))
+          } catch (error) {
+            // Something has changed since this screen read it.
+            void refresh(keys)
+            throw error
+          }
           // So the message goes as the row comes back, not before.
           await refresh(keys)
         },

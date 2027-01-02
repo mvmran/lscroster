@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { createPortal } from 'react-dom'
-import { ChevronDown, Loader2, Undo2, X } from 'lucide-react'
+import { AlertCircle, Check, ChevronDown, Loader2, Undo2, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import {
   dismissUndo,
@@ -122,6 +122,7 @@ function UndoMessage({
   hiddenOnPhone: boolean
 }) {
   const failed = notice.status === 'failed'
+  const over = notice.status === 'finishing' || notice.status === 'done'
   return (
     <div
       // Invisible, not `hidden`: that would start the line again when it's shown.
@@ -133,35 +134,51 @@ function UndoMessage({
           <p className="text-destructive text-xs">Couldn’t undo. {notice.error}</p>
         ) : (
           notice.detail && (
-            <p className="text-muted-foreground truncate text-xs">{notice.detail}</p>
+            <p className="text-muted-foreground line-clamp-2 text-xs">{notice.detail}</p>
           )
         )}
       </div>
-      <Button
-        variant="outline"
-        size="sm"
-        className="max-sm:h-10"
-        disabled={notice.status === 'undoing'}
-        onClick={() => void runUndo(notice.id)}
-      >
-        {notice.status === 'undoing' ? (
-          <Loader2 className="size-4 animate-spin" />
-        ) : (
-          <Undo2 className="size-4" />
-        )}
-        {failed ? 'Try again' : 'Undo'}
-      </Button>
-      <Button
-        variant="ghost"
-        size="icon"
-        className="size-8 shrink-0 max-sm:size-10"
-        disabled={notice.status === 'undoing'}
-        onClick={() => dismissUndo(notice.id)}
-        aria-label="Close — keep it removed"
-        title="Close — keep it removed"
-      >
-        <X className="size-4" />
-      </Button>
+      {over ? (
+        <span className="text-muted-foreground flex size-10 shrink-0 items-center justify-center">
+          {notice.error ? (
+            <AlertCircle className="size-4" />
+          ) : notice.status === 'done' ? (
+            <Check className="size-4" />
+          ) : (
+            <Loader2 className="size-4 animate-spin" />
+          )}
+        </span>
+      ) : (
+        <>
+          {!notice.final && (
+            <Button
+              variant="outline"
+              size="sm"
+              className="max-sm:h-10"
+              disabled={notice.status === 'undoing'}
+              onClick={() => void runUndo(notice.id)}
+            >
+              {notice.status === 'undoing' ? (
+                <Loader2 className="size-4 animate-spin" />
+              ) : (
+                <Undo2 className="size-4" />
+              )}
+              {failed ? 'Try again' : 'Undo'}
+            </Button>
+          )}
+          <Button
+            variant="ghost"
+            size="icon"
+            className="size-8 shrink-0 max-sm:size-10"
+            disabled={notice.status === 'undoing'}
+            onClick={() => dismissUndo(notice.id)}
+            aria-label="Close — keep it removed"
+            title="Close — keep it removed"
+          >
+            <X className="size-4" />
+          </Button>
+        </>
+      )}
       {notice.status === 'waiting' && (
         <span
           aria-hidden

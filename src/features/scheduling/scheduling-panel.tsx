@@ -15,8 +15,6 @@ import {
 } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { toast } from 'sonner'
-import { ConfirmDialog } from '@/components/confirm-dialog'
-import { RemoveAndNotifyDialog } from '@/features/scheduling/remove-and-notify-dialog'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import {
@@ -55,14 +53,12 @@ import {
   timesOverlap,
   type Position,
   type Team,
+  wasAsked,
 } from '@/features/scheduling/scheduling-utils'
 import {
   useAssignmentsOnDate,
-  useCancelAssignment,
   useCreateAssignment,
-  useDeleteAssignment,
   usePlanAssignments,
-  useReplaceAssignment,
   useSendRequests,
   type AssignmentWithPerson,
 } from '@/features/scheduling/use-assignments'
@@ -94,6 +90,7 @@ import {
   usePlanValidation,
 } from '@/features/scheduling/use-service-state'
 import { SuggestRosterButton } from '@/features/scheduling/auto-schedule-dialog'
+import { useRemoveAssignments } from '@/features/scheduling/use-remove-assignments'
 import { useAutoScheduler } from '@/features/scheduling/use-auto-scheduler'
 import { ReplaceDialog, type ReplaceTarget } from '@/features/scheduling/replace-dialog'
 import { RuleBadges } from '@/features/scheduling/validation-badges'
@@ -105,8 +102,6 @@ export interface PickerTarget {
   position: Position
   /** When replacing an existing assignment. */
   replaceAssignmentId?: string
-  /** The replaced person was already emailed — notify them on removal (#85). */
-  replaceWasNotified?: boolean
 }
 
 export function AssignPersonDialog({
@@ -125,11 +120,11 @@ export function AssignPersonDialog({
   const { data: blockouts } = useBlockouts()
   const { data: onDate } = useAssignmentsOnDate(plan.date)
   const createAssignment = useCreateAssignment(plan.id)
-  const replaceAssignment = useReplaceAssignment(plan.id)
+  const { replaceOne, replacing } = useRemoveAssignments(plan)
   const { rank } = useAutoScheduler(plan)
   const [search, setSearch] = useState('')
 
-  const pending = createAssignment.isPending || replaceAssignment.isPending
+  const pending = createAssignment.isPending || replacing
 
   // The single best candidate for this slot per the auto-scheduler (issue #108).
   // Highlighted with a green "Suggested" badge on exactly one person.
@@ -154,11 +149,7 @@ export function AssignPersonDialog({
     const term = search.trim().toLowerCase()
     const assignedHere = new Set(
       assignments
-        .filter(
-          (a) =>
-            a.position_id === target.position.id &&
-            a.id !== target.replaceAssignmentId,
-        )
+        .filter((a) => a.position_id === target.position.id)
         .map((a) => a.person_id),
     )
     const matches = (p: Person) =>
@@ -251,14 +242,13 @@ export function AssignPersonDialog({
       },
       onError: (e: Error) => toast.error(e.message),
     }
-    if (target.replaceAssignmentId) {
-      replaceAssignment.mutate(
-        {
-          oldAssignmentId: target.replaceAssignmentId,
-          values,
-          notifyOld: target.replaceWasNotified,
-        },
-        handlers,
+    const replaced = assignments.find((a) => a.id === target.replaceAssignmentId)
+    if (replaced) {
+      replaceOne(
+        replaced,
+        { id: person.id, name: fullName(person) },
+        target.position.name,
+        handlers.onSuccess,
       )
     } else {
       createAssignment.mutate(values, handlers)
@@ -535,16 +525,11 @@ export function SchedulingPanel({ plan }: { plan: PlanWithType }) {
   const { data: assignments, isPending: assignmentsPending } = usePlanAssignments(plan.id)
   const perms = useTeamPermissions()
   const { data: me } = useCurrentPerson()
-  const deleteAssignment = useDeleteAssignment(plan.id)
-  const cancelAssignment = useCancelAssignment(plan.id)
+  const removal = useRemoveAssignments(plan)
   const createAssignment = useCreateAssignment(plan.id)
   const sendRequests = useSendRequests(plan.id)
   const [picker, setPicker] = useState<PickerTarget | null>(null)
   const [replaceTarget, setReplaceTarget] = useState<ReplaceTarget | null>(null)
-  // Both ask first: Remove and Notify emails the person at once, and Cancel
-  // unsent takes everyone not yet emailed off the plan in one go.
-  const [toNotify, setToNotify] = useState<AssignmentWithPerson | null>(null)
-  const [confirmingUnsent, setConfirmingUnsent] = useState(false)
 
   // Live scheduling-rules validation (issue #34) — badges update on every edit.
   const validation = usePlanValidation(plan)
@@ -692,36 +677,6 @@ export function SchedulingPanel({ plan }: { plan: PlanWithType }) {
     })
   }
 
-  // Cancel every assignment whose request email hasn't gone out yet — no email
-  // is sent since the person was never notified, so we just delete the rows.
-  function cancelUnsent() {
-    setConfirmingUnsent(false)
-    if (unsentAssignments.length === 0) return
-    Promise.allSettled(
-      unsentAssignments.map((a) => deleteAssignment.mutateAsync(a.id)),
-    ).then((results) => {
-      const failed = results.filter((r) => r.status === 'rejected').length
-      const removed = results.length - failed
-      if (removed > 0) {
-        toast.success(
-          `${removed} unsent assignment${removed === 1 ? '' : 's'} cancelled`,
-        )
-      }
-      if (failed > 0) toast.error(`${failed} could not be cancelled`)
-    })
-  }
-
-  // Issue #16 — remove a confirmed person and email them a cancellation.
-  function removeAndNotify(assignmentId: string) {
-    cancelAssignment.mutate(assignmentId, {
-      onSuccess: (result) =>
-        toast.success(
-          result.notified ? 'Removed · cancellation email sent' : 'Removed',
-        ),
-      onError: (e) => toast.error(e.message),
-    })
-  }
-
   if (planTeams.length === 0 && !teamsPending) {
     if (!manageAny) return null
     return (
@@ -769,46 +724,13 @@ export function SchedulingPanel({ plan }: { plan: PlanWithType }) {
                 <Button
                   size="sm"
                   variant="outline"
-                  onClick={() => setConfirmingUnsent(true)}
-                  disabled={deleteAssignment.isPending}
+                  onClick={() => removal.removeUnsent(unsentAssignments)}
+                  disabled={removal.isPending}
                   title="Remove the people who haven't been emailed yet"
                 >
-                  {deleteAssignment.isPending && (
-                    <Loader2 className="size-4 animate-spin" />
-                  )}
                   Cancel unsent
                 </Button>
               )}
-              <ConfirmDialog
-                open={confirmingUnsent}
-                onOpenChange={setConfirmingUnsent}
-                title={
-                  `Cancel ${unsentCount} unsent ` +
-                  `request${unsentCount === 1 ? '' : 's'}?`
-                }
-                confirmLabel="Cancel requests"
-                cancelLabel="Keep them"
-                onConfirm={cancelUnsent}
-              >
-                <p>
-                  {listNames(
-                    unsentAssignments.map((a) =>
-                      `${a.people.first_name} ${a.people.last_name}`.trim(),
-                    ),
-                  )}{' '}
-                  {unsentCount === 1 ? 'comes' : 'come'} off this plan. Nobody is
-                  emailed — they were never asked.
-                </p>
-              </ConfirmDialog>
-              <RemoveAndNotifyDialog
-                assignment={toNotify}
-                positionName={
-                  positions?.find((p) => p.id === toNotify?.position_id)?.name ??
-                  'their position'
-                }
-                onClose={() => setToNotify(null)}
-                onConfirm={(id) => removeAndNotify(id)}
-              />
             </div>
           )}
         </div>
@@ -965,13 +887,9 @@ export function SchedulingPanel({ plan }: { plan: PlanWithType }) {
                                         <DropdownMenuItem
                                           onClick={() =>
                                             setReplaceTarget({
-                                              assignmentId: assignment.id,
-                                              personId: assignment.person_id,
-                                              personName: fullName(assignment.people),
+                                              assignment,
                                               team,
                                               position,
-                                              declined: true,
-                                              declineReason: assignment.decline_reason,
                                             })
                                           }
                                         >
@@ -986,12 +904,9 @@ export function SchedulingPanel({ plan }: { plan: PlanWithType }) {
                                         <DropdownMenuItem
                                           onClick={() =>
                                             setReplaceTarget({
-                                              assignmentId: assignment.id,
-                                              personId: assignment.person_id,
-                                              personName: fullName(assignment.people),
+                                              assignment,
                                               team,
                                               position,
-                                              wasNotified: !!assignment.notified_at,
                                             })
                                           }
                                         >
@@ -1009,29 +924,17 @@ export function SchedulingPanel({ plan }: { plan: PlanWithType }) {
                                             Send email
                                           </DropdownMenuItem>
                                         )}
-                                      {assignment.status === 'confirmed' ||
-                                      (assignment.status === 'pending' &&
-                                        assignment.notified_at) ? (
-                                        <DropdownMenuItem
-                                          variant="destructive"
-                                          onClick={() => setToNotify(assignment)}
-                                        >
-                                          <Trash2 className="size-4" />
-                                          Remove and Notify
-                                        </DropdownMenuItem>
-                                      ) : (
-                                        <DropdownMenuItem
-                                          variant="destructive"
-                                          onClick={() =>
-                                            deleteAssignment.mutate(assignment.id, {
-                                              onError: (e) => toast.error(e.message),
-                                            })
-                                          }
-                                        >
-                                          <Trash2 className="size-4" />
-                                          Remove
-                                        </DropdownMenuItem>
-                                      )}
+                                      <DropdownMenuItem
+                                        variant="destructive"
+                                        onClick={() =>
+                                          removal.removeOne(assignment, position.name)
+                                        }
+                                      >
+                                        <Trash2 className="size-4" />
+                                        {wasAsked(assignment)
+                                          ? 'Remove and Notify'
+                                          : 'Remove'}
+                                      </DropdownMenuItem>
                                     </DropdownMenuContent>
                                   </DropdownMenu>
                                 )}
@@ -1080,11 +983,4 @@ export function SchedulingPanel({ plan }: { plan: PlanWithType }) {
       />
     </Card>
   )
-}
-
-/** "Ann Lee", "Ann Lee and Bo Ng", "Ann Lee, Bo Ng and 3 others". */
-function listNames(names: string[]): string {
-  if (names.length <= 2) return names.join(' and ')
-  if (names.length <= 4) return `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`
-  return `${names.slice(0, 3).join(', ')} and ${names.length - 3} others`
 }

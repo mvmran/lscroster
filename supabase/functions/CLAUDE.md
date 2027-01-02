@@ -4,6 +4,19 @@
 
 Reminders: an hourly `pg_cron` job (`lscroster-reminders`, created in migration 0004) calls the `reminders` Edge Function via `pg_net`, reading the function URL and a shared secret from **Vault** (`reminders_function_url`, `reminders_cron_secret`); the function checks the `x-cron-secret` header against its `CRON_SECRET` env. It runs three jobs off the one hourly schedule: at the **9am** hour (church timezone) it nudges unanswered requests after `church_settings.request_nudge_days` and reminds confirmed people `reminder_days_before` days out (idempotent via `nudged_at`/`reminded_at`; a send that fails clears them again, and a failed nudge restores the old `token_hash`, so the next run retries and the person's existing link keeps working); at the **8pm** hour it emails the "upcoming roster status" digest (issue #117) to everyone with a team grant (any level — viewer, scheduler, manager) and to admins (a coordinator only qualifies through a grant), covering `church_settings.roster_status_weeks` weeks ahead and scoped to each recipient's teams (admins see all), which its intro names. A `0` setting disables that job. An admin can run any job on demand from Settings → Scheduled jobs ("(send now)"), which calls the `run-scheduled-job` function (admin-only); it POSTs the `reminders` function `{ force: true, only: <job> }` in the background. No new cron/Vault secret — it reuses the existing hourly job and `CRON_SECRET`. The digest's pie chart is rendered by **QuickChart.io** (an `<img>` whose URL encodes only the aggregate category counts — no personal data — because email clients can't render inline SVG reliably); the RAG-coloured table is the authoritative data and stands alone if the image is blocked.
 
+## Cancellation emails (`_shared/removals.ts`, 20270102023825)
+
+Someone taken off a plan is emailed only once the Undo message has closed. The row
+waits in `assignment_removals`; `sendRemovals()` claims it (`claim_assignment_removals`),
+sends, and stamps `finished_at`, or releases it with a later `due_at` when the send
+fails. Two callers: `cancel-assignment` with `{ removalIds }` from the browser whose
+message closed (`{ assignmentId }` is the pre-Undo app's call: remove and email in one),
+and `reminders` with `{ only: 'removals' }` from the `lscroster-assignment-removals` cron
+job, which runs every minute and calls only when one is due, with the hourly job's Vault
+secrets. Once claimed, `restore_assignments()` refuses. Everything the email says is in
+`details`, so it still goes after its plan, team or position is deleted. A claim ten
+minutes old is from a run that died, and is taken again. Rows go a day after they finish.
+
 ## generate-meaning + lyrics-assist (optional, per instance)
 
 Drafts the English **meaning** layer of a song from its native script, for the

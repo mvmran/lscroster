@@ -3,6 +3,7 @@ import { format, subYears } from 'date-fns'
 import { fetchAll } from '@/lib/fetch-all'
 import { invokeFunction } from '@/lib/functions'
 import { supabase } from '@/lib/supabase'
+import { finishUndo, settleUndo } from '@/lib/undo'
 import type { Tables, TablesInsert } from '@/types/database'
 import { PERSON_SAFE_COLUMNS } from '@/features/people/use-people'
 import type { AssignmentStatus } from '@/features/scheduling/scheduling-utils'
@@ -24,6 +25,10 @@ export type MyAssignment = Tables<'plan_assignments'> & {
   teams: Tables<'teams'>
   positions: Tables<'positions'>
 }
+
+/** A person in a position on a plan, for the Undo messages. */
+export const slotKey = (a: { plan_id: string; position_id: string; person_id: string }) =>
+  `${a.plan_id}:${a.position_id}:${a.person_id}`
 
 /** Minimal shape for the same-day clash check (issue #14). */
 export interface AssignmentOnDate {
@@ -162,6 +167,9 @@ export function usePlanAssignments(planId: string | undefined) {
         .from('plan_assignments')
         .select(`*, people(${PERSON_SAFE_COLUMNS})`)
         .eq('plan_id', planId!)
+        // Or a row put back by Undo changes places with the others.
+        .order('created_at')
+        .order('id')
       if (error) throw new Error(error.message)
       // The `people` embed is null when the viewer can't read that person's row
       // — a member sees every assignment on a published plan (RLS), but can only
@@ -267,70 +275,8 @@ export function useCreateAssignment(planId: string) {
             : error.message,
         )
       }
-      return data
-    },
-    onSuccess: () => void invalidate(planId),
-  })
-}
-
-export function useDeleteAssignment(planId: string) {
-  const invalidate = useInvalidateAssignments()
-  return useMutation({
-    mutationFn: async (id: string) => {
-      const { error } = await supabase
-        .from('plan_assignments')
-        .delete()
-        .eq('id', id)
-      if (error) throw new Error(error.message)
-    },
-    onSuccess: () => void invalidate(planId),
-  })
-}
-
-/**
- * Replaces one assignment with another person: inserts the new (pending) row,
- * then removes the old one. When `notifyOld` is set — the replaced person had
- * already been emailed (issue #85) — the removal is routed through the
- * cancel-assignment Edge Function so they get a "no longer needed" notice;
- * otherwise it's a silent delete. Also used for declined "find replacement".
- */
-export function useReplaceAssignment(planId: string) {
-  const invalidate = useInvalidateAssignments()
-  return useMutation({
-    mutationFn: async ({
-      oldAssignmentId,
-      values,
-      notifyOld,
-    }: {
-      oldAssignmentId: string
-      values: Omit<TablesInsert<'plan_assignments'>, 'plan_id'>
-      notifyOld?: boolean
-    }) => {
-      const { data, error } = await supabase
-        .from('plan_assignments')
-        .insert({ ...values, plan_id: planId })
-        .select()
-        .single()
-      if (error) {
-        throw new Error(
-          error.code === '23505'
-            ? 'Already scheduled in this position'
-            : error.message,
-        )
-      }
-      if (notifyOld) {
-        // cancel-assignment deletes the row server-side and emails the person.
-        await invokeFunction<{ ok: boolean; notified: boolean }>(
-          'cancel-assignment',
-          { assignmentId: oldAssignmentId },
-        )
-      } else {
-        const { error: deleteError } = await supabase
-          .from('plan_assignments')
-          .delete()
-          .eq('id', oldAssignmentId)
-        if (deleteError) throw new Error(deleteError.message)
-      }
+      // The database put back whatever they had here, if they were just taken off.
+      settleUndo([slotKey(data)])
       return data
     },
     onSuccess: () => void invalidate(planId),
@@ -384,7 +330,11 @@ export function useSendRequests(planId: string) {
         planId,
         ...(assignmentIds ? { assignmentIds } : {}),
       }),
-    onSuccess: () => void invalidate(planId),
+    onSuccess: ({ sent }) => {
+      // The roster has been asked as it stands.
+      if (sent > 0) finishUndo(planId)
+      void invalidate(planId)
+    },
   })
 }
 
@@ -417,6 +367,7 @@ export function useBulkSendRequests() {
             planId,
             assignmentIds,
           })
+          if (res.sent > 0) finishUndo(planId)
           sent += res.sent
           skipped.push(...res.skipped)
         } catch (error) {
@@ -430,22 +381,6 @@ export function useBulkSendRequests() {
     },
     // Returned, so Send stays disabled until the list holds only what is unsent.
     onSettled: () => invalidate(),
-  })
-}
-
-/**
- * Remove an assignment, emailing a cancellation notice when the person had
- * confirmed (issue #16). Routed through the cancel-assignment Edge Function so
- * the email goes out server-side; the delete happens there too.
- */
-export function useCancelAssignment(planId: string) {
-  const invalidate = useInvalidateAssignments()
-  return useMutation({
-    mutationFn: (assignmentId: string) =>
-      invokeFunction<{ ok: boolean; notified: boolean }>('cancel-assignment', {
-        assignmentId,
-      }),
-    onSuccess: () => void invalidate(planId),
   })
 }
 

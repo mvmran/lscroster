@@ -55,6 +55,84 @@ export type Database = {
         }
         Relationships: []
       }
+      assignment_removals: {
+        Row: {
+          assignment: Json
+          attempts: number
+          claimed_at: string | null
+          created_at: string
+          details: Json
+          due_at: string
+          emailed: boolean
+          finished_at: string | null
+          id: string
+          notify: boolean
+          person_id: string
+          plan_date: string
+          plan_id: string
+          position_id: string
+          replacement: Json | null
+          restored: boolean
+          team_id: string
+          updated_at: string
+        }
+        Insert: {
+          assignment: Json
+          attempts?: number
+          claimed_at?: string | null
+          created_at?: string
+          details: Json
+          due_at?: string
+          emailed?: boolean
+          finished_at?: string | null
+          id?: string
+          notify: boolean
+          person_id: string
+          plan_date: string
+          plan_id: string
+          position_id: string
+          replacement?: Json | null
+          restored?: boolean
+          team_id: string
+          updated_at?: string
+        }
+        Update: {
+          assignment?: Json
+          attempts?: number
+          claimed_at?: string | null
+          created_at?: string
+          details?: Json
+          due_at?: string
+          emailed?: boolean
+          finished_at?: string | null
+          id?: string
+          notify?: boolean
+          person_id?: string
+          plan_date?: string
+          plan_id?: string
+          position_id?: string
+          replacement?: Json | null
+          restored?: boolean
+          team_id?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "assignment_removals_person_id_fkey"
+            columns: ["person_id"]
+            isOneToOne: false
+            referencedRelation: "people"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "assignment_removals_person_id_fkey"
+            columns: ["person_id"]
+            isOneToOne: false
+            referencedRelation: "people_directory"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       audit_log: {
         Row: {
           action: string
@@ -2295,6 +2373,39 @@ export type Database = {
         Args: { p_email: string; p_person: string }
         Returns: string
       }
+      claim_assignment_removals: {
+        Args: { p_ids?: string[] }
+        Returns: {
+          assignment: Json
+          attempts: number
+          claimed_at: string | null
+          created_at: string
+          details: Json
+          due_at: string
+          emailed: boolean
+          finished_at: string | null
+          id: string
+          notify: boolean
+          person_id: string
+          plan_date: string
+          plan_id: string
+          position_id: string
+          replacement: Json | null
+          restored: boolean
+          team_id: string
+          updated_at: string
+        }[]
+        SetofOptions: {
+          from: "*"
+          to: "assignment_removals"
+          isOneToOne: false
+          isSetofReturn: true
+        }
+      }
+      correct_removed_assignment: {
+        Args: { p_id: string; p_values: Json }
+        Returns: undefined
+      }
       create_plans: {
         Args: {
           p_dates: string[]
@@ -2344,11 +2455,19 @@ export type Database = {
       person_delete_allowed: { Args: never; Returns: boolean }
       pin_plan_lyrics: { Args: { p_plan_id: string }; Returns: undefined }
       plan_file_in_use: { Args: { path: string }; Returns: boolean }
+      remove_assignments: {
+        Args: { p_ids: string[]; p_unsent_only?: boolean }
+        Returns: Json
+      }
       reorder_plan_items: {
         Args: { p_item_ids: string[]; p_plan_id: string }
         Returns: undefined
       }
       reorder_service_types: { Args: { p_ids: string[] }; Returns: undefined }
+      replace_assignment: {
+        Args: { p_id: string; p_person_id: string }
+        Returns: Json
+      }
       replace_person_permissions: {
         Args: {
           p_permissions: Database["public"]["Enums"]["app_permission"][]
@@ -2364,6 +2483,9 @@ export type Database = {
         Args: { p_service_type_ids: string[]; p_team_id: string }
         Returns: undefined
       }
+      restore_assignments: { Args: { p_ids: string[] }; Returns: undefined }
+      roster_email_recipient: { Args: { p_person_id: string }; Returns: string }
+      run_assignment_removals: { Args: never; Returns: undefined }
       save_conditional_rule: {
         Args: { p_effects: Json; p_rule: Json; p_rule_id?: string }
         Returns: string
@@ -2388,6 +2510,13 @@ export type Database = {
         Returns: boolean
       }
       song_delete_allowed: { Args: never; Returns: boolean }
+      take_assignment_off: {
+        Args: {
+          p_assignment: Database["public"]["Tables"]["plan_assignments"]["Row"]
+          p_replacement?: Database["public"]["Tables"]["plan_assignments"]["Row"]
+        }
+        Returns: Json
+      }
       team_of_member: { Args: { target_member_id: string }; Returns: string }
       valid_sequence: { Args: { labels: string[] }; Returns: boolean }
       views_team: { Args: { target_team_id: string }; Returns: boolean }

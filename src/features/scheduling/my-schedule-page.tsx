@@ -36,6 +36,7 @@ import { usePeopleManagedBy } from '@/features/people/use-people'
 import { fullName } from '@/features/people/person-utils'
 import { BlockoutDialog } from '@/features/scheduling/blockout-dialog'
 import {
+  blockoutDates,
   ASSIGNMENT_STATUS_CLASSES,
   ASSIGNMENT_STATUS_LABELS,
 } from '@/features/scheduling/scheduling-utils'
@@ -50,11 +51,9 @@ import {
 } from '@/features/scheduling/use-blockouts'
 import {
   formatPlanDate,
-  formatPlanDateShort,
   formatStartTime,
   todayISODate,
 } from '@/features/services/service-utils'
-import type { Tables } from '@/types/database'
 
 /**
  * For a managed account (issue #89) the row belongs to the managed member, not
@@ -168,11 +167,6 @@ export function DeclineDialog({
     </Dialog>
   )
 }
-
-const blockoutDates = ({ start_date, end_date }: Tables<'blockout_dates'>) =>
-  start_date === end_date
-    ? formatPlanDateShort(start_date)
-    : `${formatPlanDateShort(start_date)} – ${formatPlanDateShort(end_date)}`
 
 export function MySchedulePage() {
   const { data: me, isPending: mePending, isError: meFailed, refetch } = useCurrentPerson()

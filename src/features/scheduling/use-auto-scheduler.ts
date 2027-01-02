@@ -2,7 +2,8 @@ import { useMemo } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { fullName } from '@/features/people/person-utils'
 import { supabase } from '@/lib/supabase'
-import { assignmentKeys, usePlanAssignments } from '@/features/scheduling/use-assignments'
+import { settleUndo } from '@/lib/undo'
+import { assignmentKeys, slotKey, usePlanAssignments } from '@/features/scheduling/use-assignments'
 import {
   buildPersonContextMaps,
   makeValidationPerson,
@@ -133,6 +134,11 @@ function useApplySuggestions(planId: string) {
             : error.message,
         )
       }
+      settleUndo(
+        suggestions.map((s) =>
+          slotKey({ plan_id: planId, position_id: s.positionId, person_id: s.personId }),
+        ),
+      )
     },
     // After a failure too: a clash means this screen's roster is out of date.
     onSettled: () => {

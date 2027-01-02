@@ -37,8 +37,7 @@ import {
 } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { toast } from 'sonner'
-import { ConfirmDialog } from '@/components/confirm-dialog'
-import { RemoveAndNotifyDialog } from '@/features/scheduling/remove-and-notify-dialog'
+import { useRemoveAssignments } from '@/features/scheduling/use-remove-assignments'
 import { EmptyState } from '@/components/empty-state'
 import { FullPageError } from '@/components/full-page-error'
 import { Badge } from '@/components/ui/badge'
@@ -70,10 +69,9 @@ import {
 import {
   ASSIGNMENT_STATUS_CLASSES,
   ASSIGNMENT_STATUS_LABELS,
+  wasAsked,
 } from '@/features/scheduling/scheduling-utils'
 import {
-  useCancelAssignment,
-  useDeleteAssignment,
   useSendRequests,
   type AssignmentWithPerson,
 } from '@/features/scheduling/use-assignments'
@@ -135,6 +133,8 @@ function useMatrixAssignments(planIds: string[]) {
         .from('plan_assignments')
         .select(`*, people(${PERSON_SAFE_COLUMNS})`)
         .in('plan_id', planIds)
+        .order('created_at')
+        .order('id')
       if (error) throw new Error(error.message)
       const byPlan: Record<string, AssignmentWithPerson[]> = {}
       // Skip rows whose `people` embed is null: a member sees every assignment on
@@ -251,13 +251,10 @@ function MatrixCell({
   /** person_id → that person's validation results in this plan. */
   personResultsById: Map<string, RuleResult[]>
   onAdd: () => void
-  onReplace: (assignmentId: string, wasNotified: boolean) => void
+  onReplace: (assignmentId: string) => void
 }) {
-  const deleteAssignment = useDeleteAssignment(plan.id)
-  const cancelAssignment = useCancelAssignment(plan.id)
+  const { removeOne } = useRemoveAssignments(plan)
   const sendRequests = useSendRequests(plan.id)
-  // Remove and Notify emails the person at once, so it asks first.
-  const [toNotify, setToNotify] = useState<AssignmentWithPerson | null>(null)
 
   // Mirror the plan page: re-send a single person's request email (#15).
   function sendOne(assignmentId: string) {
@@ -271,18 +268,6 @@ function MatrixCell({
           toast.info('Nothing to send')
         }
       },
-      onError: (e) => toast.error(e.message),
-    })
-  }
-
-  // Mirror the plan page (issue #16/#21): removing a confirmed person notifies
-  // them with a cancellation email; removing anyone else is a silent delete.
-  function removeAndNotify(assignmentId: string) {
-    cancelAssignment.mutate(assignmentId, {
-      onSuccess: (result) =>
-        toast.success(
-          result.notified ? 'Removed · cancellation email sent' : 'Removed',
-        ),
       onError: (e) => toast.error(e.message),
     })
   }
@@ -350,7 +335,7 @@ function MatrixCell({
                   <DropdownMenuSeparator />
                   {assignment.status === 'declined' && (
                   <DropdownMenuItem
-                    onClick={() => onReplace(assignment.id, false)}
+                    onClick={() => onReplace(assignment.id)}
                   >
                     <UserPlus className="size-4" />
                     Find replacement
@@ -361,7 +346,7 @@ function MatrixCell({
                 {assignment.status === 'pending' && (
                   <DropdownMenuItem
                     onClick={() =>
-                      onReplace(assignment.id, !!assignment.notified_at)
+                      onReplace(assignment.id)
                     }
                   >
                     <Repeat className="size-4" />
@@ -376,28 +361,13 @@ function MatrixCell({
                     Send email
                   </DropdownMenuItem>
                 )}
-                {assignment.status === 'confirmed' ||
-                (assignment.status === 'pending' && assignment.notified_at) ? (
-                  <DropdownMenuItem
-                    variant="destructive"
-                    onClick={() => setToNotify(assignment)}
-                  >
-                    <Trash2 className="size-4" />
-                    Remove and Notify
-                  </DropdownMenuItem>
-                ) : (
-                  <DropdownMenuItem
-                    variant="destructive"
-                    onClick={() =>
-                      deleteAssignment.mutate(assignment.id, {
-                        onError: (e) => toast.error(e.message),
-                      })
-                    }
-                  >
-                    <Trash2 className="size-4" />
-                    Remove
-                  </DropdownMenuItem>
-                  )}
+                <DropdownMenuItem
+                  variant="destructive"
+                  onClick={() => removeOne(assignment, position.name)}
+                >
+                  <Trash2 className="size-4" />
+                  {wasAsked(assignment) ? 'Remove and Notify' : 'Remove'}
+                </DropdownMenuItem>
                 </DropdownMenuContent>
               </DropdownMenu>
               )}
@@ -455,12 +425,6 @@ function MatrixCell({
           </div>
         )}
       </div>
-      <RemoveAndNotifyDialog
-        assignment={toNotify}
-        positionName={position.name}
-        onClose={() => setToNotify(null)}
-        onConfirm={(id) => removeAndNotify(id)}
-      />
     </td>
   )
 }
@@ -507,38 +471,18 @@ function SendColumnButton({
   )
 }
 
-/** Cancel every pending, un-notified assignment for one plan from the Matrix.
-    No email is sent since nobody was notified — the rows are simply deleted. */
+/** Take everyone not asked yet off one plan, from the Matrix. Nobody is emailed. */
 function CancelUnsentColumnButton({
   plan,
-  unsentIds,
+  unsent,
 }: {
   plan: PlanWithType
-  unsentIds: string[]
+  unsent: AssignmentWithPerson[]
 }) {
-  const deleteAssignment = useDeleteAssignment(plan.id)
-  const [confirming, setConfirming] = useState(false)
-  const count = `${unsentIds.length} unsent request${unsentIds.length === 1 ? '' : 's'}`
-
-  function cancelAll() {
-    setConfirming(false)
-    Promise.allSettled(unsentIds.map((id) => deleteAssignment.mutateAsync(id))).then(
-      (results) => {
-        const failed = results.filter((r) => r.status === 'rejected').length
-        const removed = results.length - failed
-        if (removed > 0) {
-          toast.success(
-            `${removed} unsent assignment${removed === 1 ? '' : 's'} cancelled`,
-          )
-        }
-        if (failed > 0) toast.error(`${failed} could not be cancelled`)
-      },
-    )
-  }
-
+  const { removeUnsent, isPending } = useRemoveAssignments(plan)
   const tooltip =
-    unsentIds.length > 0
-      ? `Cancel ${unsentIds.length} unsent request${unsentIds.length === 1 ? '' : 's'}`
+    unsent.length > 0
+      ? `Cancel ${unsent.length} unsent request${unsent.length === 1 ? '' : 's'}`
       : 'No unsent requests to cancel'
   return (
     <span className="inline-flex shrink-0" title={tooltip}>
@@ -547,28 +491,11 @@ function CancelUnsentColumnButton({
         size="sm"
         className="size-6 shrink-0 border-muted-foreground/40 p-0"
         aria-label={tooltip}
-        disabled={unsentIds.length === 0 || deleteAssignment.isPending}
-        onClick={() => setConfirming(true)}
+        disabled={unsent.length === 0 || isPending}
+        onClick={() => removeUnsent(unsent)}
       >
-        {deleteAssignment.isPending ? (
-          <Loader2 className="size-3.5 animate-spin" />
-        ) : (
-          <CircleX className="size-3.5" />
-        )}
+        <CircleX className="size-3.5" />
       </Button>
-      <ConfirmDialog
-        open={confirming}
-        onOpenChange={setConfirming}
-        title={`Cancel ${count}?`}
-        confirmLabel="Cancel requests"
-        cancelLabel="Keep them"
-        onConfirm={cancelAll}
-      >
-        <p>
-          Everyone in this service’s column whose request hasn’t been emailed yet comes
-          off it. Nobody is emailed — they were never asked.
-        </p>
-      </ConfirmDialog>
     </span>
   )
 }
@@ -1157,7 +1084,7 @@ export function MatrixPage() {
                   reorderable inline. Sits before the team sections. The header
                   carries a hide toggle (issue #107) mirroring the team rows. */}
               <tr>
-                <td className="bg-muted/50 text-muted-foreground sticky left-0 z-10 border-b p-0 text-xs font-semibold tracking-wide uppercase">
+                <td className="bg-card from-muted/50 to-muted/50 text-muted-foreground sticky left-0 z-10 border-b bg-linear-to-r p-0 text-xs font-semibold tracking-wide uppercase">
                   <div className="flex items-center justify-between gap-2 px-2 py-1">
                     <span>Order</span>
                     <button
@@ -1213,7 +1140,7 @@ export function MatrixPage() {
                   <tr key={team.id}>
                     {/* Sticky team-name cell with a hide toggle (right-justified)
                         that collapses this team's position rows. */}
-                    <td className="bg-muted/50 text-muted-foreground sticky left-0 z-10 border-b p-0 text-xs font-semibold tracking-wide uppercase">
+                    <td className="bg-card from-muted/50 to-muted/50 text-muted-foreground sticky left-0 z-10 border-b bg-linear-to-r p-0 text-xs font-semibold tracking-wide uppercase">
                       <div className="flex items-center justify-between gap-2 px-2 py-1">
                         <Link
                           to={`/teams/${team.id}`}
@@ -1253,7 +1180,7 @@ export function MatrixPage() {
                           (() => {
                             // Only count/act on assignments in visible teams the
                             // person manages (#68 + per-team leaders).
-                            const unsentIds = (assignmentsByPlan[plan.id] ?? [])
+                            const unsent = (assignmentsByPlan[plan.id] ?? [])
                               .filter(
                                 (a) =>
                                   a.status === 'pending' &&
@@ -1261,7 +1188,6 @@ export function MatrixPage() {
                                   !collapsedTeamIds.has(a.team_id) &&
                                   canScheduleTeam(a.team_id),
                               )
-                              .map((a) => a.id)
                             return (
                               <div className="flex items-center justify-start gap-1">
                                 <SuggestRosterButton
@@ -1274,10 +1200,13 @@ export function MatrixPage() {
                                     ]),
                                   ]}
                                 />
-                                <SendColumnButton plan={plan} unsentIds={unsentIds} />
+                                <SendColumnButton
+                                  plan={plan}
+                                  unsentIds={unsent.map((a) => a.id)}
+                                />
                                 <CancelUnsentColumnButton
                                   plan={plan}
-                                  unsentIds={unsentIds}
+                                  unsent={unsent}
                                 />
                               </div>
                             )
@@ -1311,13 +1240,12 @@ export function MatrixPage() {
                               planValidation?.byPerson ?? new Map()
                             }
                             onAdd={() => setPicker({ plan, team, position })}
-                            onReplace={(assignmentId, wasNotified) =>
+                            onReplace={(assignmentId) =>
                               setPicker({
                                 plan,
                                 team,
                                 position,
                                 replaceAssignmentId: assignmentId,
-                                replaceWasNotified: wasNotified,
                               })
                             }
                           />

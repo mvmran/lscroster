@@ -7,7 +7,10 @@ import {
   MAX_PAUSE_MS,
   PlainError,
   reasonFor,
+  DONE_MS,
   DOUBLE_TAP_MS,
+  FinalError,
+  settleUndo,
   runUndo,
   showUndo,
   UNDO_MS,
@@ -114,6 +117,36 @@ describe('undo messages', () => {
     expect(toasted).toHaveBeenCalledWith('Couldn’t undo: a. Gone.')
   })
 
+  it('finishes what was waiting when the time is up, says so, then goes', async () => {
+    const finish = vi.fn(async () => ({ detail: 'Peter has been emailed.' }))
+    showUndo({ kind: 'person', message: 'a', undo: async () => {}, finish })
+    await vi.advanceTimersByTimeAsync(UNDO_MS)
+    expect(finish).toHaveBeenCalledTimes(1)
+    expect(undoNotices()[0]).toMatchObject({ status: 'done', detail: 'Peter has been emailed.' })
+    await runUndo(undoNotices()[0].id)
+    expect(undoNotices()[0].status).toBe('done')
+    await vi.advanceTimersByTimeAsync(DONE_MS)
+    expect(messages()).toEqual([])
+  })
+
+  it('finishes one pushed out or closed, but never one undone or put back by hand', async () => {
+    const finish = vi.fn(async () => ({ detail: 'done' }))
+    const person = (message: string) =>
+      showUndo({ kind: 'person', limit: 2, message, undo: async () => {}, finish, covers: [message] })
+    for (const m of ['a', 'b', 'c']) person(m)
+    expect(messages()).toEqual(['b', 'c'])
+    expect(finish).toHaveBeenCalledTimes(1)
+    await runUndo(undoNotices()[0].id)
+    settleUndo(['c'])
+    expect(messages()).toEqual([])
+    expect(finish).toHaveBeenCalledTimes(1)
+    vi.advanceTimersByTime(DOUBLE_TAP_MS)
+    person('d')
+    dismissUndo(undoNotices()[0].id)
+    await vi.advanceTimersByTimeAsync(0)
+    expect(finish).toHaveBeenCalledTimes(2)
+  })
+
   it('takes a double tap as one press', async () => {
     for (const m of ['a', 'b', 'c']) show(m)
     const [a, b, c] = undoNotices().map((n) => n.id)
@@ -130,6 +163,14 @@ describe('undo messages', () => {
   it('shows only reasons written for people', () => {
     expect(reasonFor(new PlainError('It may already be gone.'))).toBe('It may already be gone.')
     expect(reasonFor(new Error('<html>503</html>'))).toMatch(/^Something went wrong/)
+  })
+
+  it('offers no second try for one that can’t be put back, and goes', async () => {
+    show('a', 'item', () => Promise.reject(new FinalError('Too late.')))
+    await runUndo(undoNotices()[0].id)
+    expect(undoNotices()[0]).toMatchObject({ status: 'failed', error: 'Too late.', final: true })
+    vi.advanceTimersByTime(UNDO_MS)
+    expect(messages()).toEqual([])
   })
 
   it('ends one plan’s messages, one message, or all', () => {

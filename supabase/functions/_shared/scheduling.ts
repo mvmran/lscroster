@@ -17,8 +17,13 @@ export async function planTimesLine(
     .select('label, start_time')
     .eq('plan_id', planId)
     .order('start_time')
-  if (!data || data.length === 0) return fallback
-  return data
+  return timesLine(data ?? []) ?? fallback
+}
+
+/** "Rehearsal 8:30am · Service 10:00am", or null with no times. */
+export function timesLine(times: { label: string; start_time: string }[]): string | null {
+  if (times.length === 0) return null
+  return times
     .map((t) => `${t.label} ${formatStartTime(t.start_time) ?? ''}`.trim())
     .join(' · ')
 }

@@ -29,6 +29,7 @@ export const AUDIT_ACTION_LABELS: Record<string, string> = {
   'service_type.delete': 'Service type deleted',
   'plan.delete': 'Plan deleted',
   'plan.assignment_remove': 'Taken off a past plan',
+  'plan.assignment_restore': 'Put back on a past plan',
   'plan.item_remove': 'Item removed from a past plan',
   'team.delete': 'Team deleted',
   'position.delete': 'Position deleted',

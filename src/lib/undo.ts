@@ -5,6 +5,8 @@ import { toast } from 'sonner'
  * outlives the page it came from. The removal has already happened when a
  * message appears; its time is only the chance to take it back, so dropping
  * one early — the limits below, the ✕, a closed tab — never loses anything.
+ * What is left to do afterwards (`finish`: an email) the server does by itself
+ * when nobody asks it to.
  *
  * `UndoStack` (components/undo-stack.tsx) draws them, and `useUndoableRemove`
  * (lib/use-undoable-remove.ts) is how a list uses them.
@@ -14,7 +16,9 @@ import { toast } from 'sonner'
 export const UNDO_MS = 10_000
 /** A pointer resting on the messages holds them, for this long at most. */
 export const MAX_PAUSE_MS = 30_000
-/** Messages of one kind at a time; the oldest gives way. */
+/** How long a message stays to say what its `finish` did. */
+export const DONE_MS = 4_000
+/** Messages of one kind at a time, unless it asks for more; the oldest gives way. */
 export const MAX_PER_KIND = 3
 /** Messages of every kind together. */
 export const MAX_TOTAL = 5
@@ -27,6 +31,8 @@ export const DOUBLE_TAP_MS = 500
 export interface UndoRequest {
   /** What was removed — `MAX_PER_KIND` counts these separately. */
   kind: string
+  /** Instead of `MAX_PER_KIND`. */
+  limit?: number
   /** What it belongs to (a plan's id), for `finishUndo` to end them together. */
   scope?: string
   message: string
@@ -34,14 +40,25 @@ export interface UndoRequest {
   detail?: string
   /** Put it back. A rejection keeps the message up, with Try again. */
   undo: () => Promise<void>
+  /**
+   * Once it can't be undone any more: what was waiting for that. Resolves with
+   * what to say about it, in place of `detail`; never rejects.
+   */
+  finish?: () => Promise<{ detail: string; failed?: boolean }>
+  /** In place of `detail` while it runs. */
+  finishing?: string
+  /** The things it covers, for `settleUndo` when they are put back another way. */
+  covers?: string[]
 }
 
 export interface UndoNotice extends UndoRequest {
   id: number
-  status: 'waiting' | 'undoing' | 'failed'
+  status: 'waiting' | 'undoing' | 'failed' | 'finishing' | 'done'
   paused: boolean
-  /** Why putting it back failed. */
+  /** Why putting it back failed, or that what was waiting did. */
   error?: string
+  /** It can't be put back: no use trying again. */
+  final?: boolean
 }
 
 interface Clock {
@@ -81,12 +98,39 @@ function drop(ids: Iterable<number>) {
   if (notices.length === 0) held = false
 }
 
+/** Still offering Undo. */
+const isOpen = (n: UndoNotice) => n.status === 'waiting' || n.status === 'failed'
+
+/** The chance to undo is over: do what was waiting for that, say so, and go. */
+async function close(id: number): Promise<void> {
+  const notice = notices.find((n) => n.id === id)
+  if (!notice || !isOpen(notice)) return
+  if (!notice.finish) return drop([id])
+  clearTimeout(clocks.get(id)?.timer)
+  clocks.delete(id)
+  patch(id, {
+    status: 'finishing',
+    paused: false,
+    error: undefined,
+    detail: notice.finishing ?? notice.detail,
+  })
+  const { detail, failed } = await notice.finish()
+  patch(id, { status: 'done', detail, error: failed ? detail : undefined })
+  setTimeout(() => drop([id]), DONE_MS)
+}
+
+/** To make room: gone from the screen, and finished behind it. */
+function pushOut(out: readonly UndoNotice[]) {
+  drop(out.map((n) => n.id))
+  for (const n of out) void n.finish?.()
+}
+
 function run(id: number) {
   const clock = clocks.get(id)
   if (!clock) return
   clearTimeout(clock.timer)
   clock.since = Date.now()
-  clock.timer = setTimeout(() => drop([id]), clock.left)
+  clock.timer = setTimeout(() => void close(id), clock.left)
 }
 
 function pause(id: number) {
@@ -117,12 +161,12 @@ export const undoNotices = () => notices
 
 export function showUndo(request: UndoRequest): void {
   const id = nextId++
-  // One being put back stays until it's settled, and doesn't count.
-  const open = notices.filter((n) => n.status !== 'undoing')
-  const sameKind = open.filter((n) => n.kind === request.kind)
-  drop(sameKind.slice(0, Math.max(0, sameKind.length - MAX_PER_KIND + 1)).map((n) => n.id))
-  const rest = open.filter((n) => notices.includes(n))
-  drop(rest.slice(0, Math.max(0, rest.length - MAX_TOTAL + 1)).map((n) => n.id))
+  // One being put back or finished stays until it's settled, and doesn't count.
+  const limit = request.limit ?? MAX_PER_KIND
+  const sameKind = notices.filter((n) => isOpen(n) && n.kind === request.kind)
+  pushOut(sameKind.slice(0, Math.max(0, sameKind.length - limit + 1)))
+  const open = notices.filter(isOpen)
+  pushOut(open.slice(0, Math.max(0, open.length - MAX_TOTAL + 1)))
   clocks.set(id, { since: Date.now(), left: UNDO_MS, pauseLeft: MAX_PAUSE_MS })
   publish([...notices, { ...request, id, status: 'waiting', paused: false }])
   run(id)
@@ -147,11 +191,17 @@ const isDoubleTap = () => Date.now() - pressedAway < DOUBLE_TAP_MS
 
 /** The ✕: the removal stands. */
 export function dismissUndo(id: number): void {
-  if (!isDoubleTap()) dropPressed(id)
+  if (isDoubleTap()) return
+  // One with something to finish stays to say so, so nothing moves.
+  if (notices.find((n) => n.id === id)?.finish) void close(id)
+  else dropPressed(id)
 }
 
 /** An error whose message is written for the person reading it. */
 export class PlainError extends Error {}
+
+/** One that trying again can't get past. */
+export class FinalError extends PlainError {}
 
 /**
  * Why a request failed, for people. What the server or browser says goes to the
@@ -168,7 +218,7 @@ export function reasonFor(error: unknown): string {
 /** Undo, or try again. Resolves once it's settled; never rejects. */
 export async function runUndo(id: number): Promise<void> {
   const notice = notices.find((n) => n.id === id)
-  if (!notice || notice.status === 'undoing' || isDoubleTap()) return
+  if (!notice || !isOpen(notice) || isDoubleTap()) return
   clearTimeout(clocks.get(id)?.timer)
   clocks.delete(id)
   patch(id, { status: 'undoing', paused: false, error: undefined })
@@ -177,7 +227,15 @@ export async function runUndo(id: number): Promise<void> {
     dropPressed(id)
   } catch (error) {
     const reason = reasonFor(error)
-    if (notices.some((n) => n.id === id)) patch(id, { status: 'failed', error: reason })
+    if (notices.some((n) => n.id === id)) {
+      const final = error instanceof FinalError
+      patch(id, { status: 'failed', error: reason, final })
+      // Nothing more to press, so it goes when it has been read.
+      if (final) {
+        clocks.set(id, { since: Date.now(), left: UNDO_MS, pauseLeft: MAX_PAUSE_MS })
+        run(id)
+      }
+    }
     // Its message was ended meanwhile, by publishing or signing out.
     else toast.error(`Couldn’t undo: ${notice.message}. ${reason}`)
   }
@@ -185,5 +243,19 @@ export async function runUndo(id: number): Promise<void> {
 
 /** End the messages of one plan — it has been published, sent or deleted — or all. */
 export function finishUndo(scope?: string): void {
-  drop(notices.filter((n) => scope === undefined || n.scope === scope).map((n) => n.id))
+  // Signed out: whatever is left to finish, the server does in its own time.
+  if (scope === undefined) return drop(notices.map((n) => n.id))
+  const ending = notices.filter((n) => n.scope === scope)
+  drop(ending.filter((n) => !n.finish).map((n) => n.id))
+  for (const n of ending) void close(n.id)
+}
+
+/** Put back another way (added again by hand): nothing left to undo or finish. */
+export function settleUndo(things: readonly string[]): void {
+  for (const n of notices) {
+    if (!n.covers || !isOpen(n)) continue
+    const left = n.covers.filter((c) => !things.includes(c))
+    if (left.length === 0) drop([n.id])
+    else if (left.length < n.covers.length) patch(n.id, { covers: left })
+  }
 }

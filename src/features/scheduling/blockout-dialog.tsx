@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import { format } from 'date-fns'
 import { Loader2 } from 'lucide-react'
 import type { DateRange } from 'react-day-picker'
@@ -25,7 +25,8 @@ import {
 import { useCurrentPerson } from '@/features/auth/use-current-person'
 import { usePeopleManagedBy } from '@/features/people/use-people'
 import { fullName } from '@/features/people/person-utils'
-import { useCreateBlockout } from '@/features/scheduling/use-blockouts'
+import { blockoutDates, overlappingBlockout } from '@/features/scheduling/scheduling-utils'
+import { useBlockouts, useCreateBlockout } from '@/features/scheduling/use-blockouts'
 
 /** Add a blockout: pick a date range on the calendar, optional reason. */
 export function BlockoutDialog({
@@ -54,26 +55,43 @@ export function BlockoutDialog({
     ]
   }, [me, managed])
 
+  const { data: blockouts } = useBlockouts()
+  const start = range?.from && format(range.from, 'yyyy-MM-dd')
+  const end = range?.from && format(range.to ?? range.from, 'yyyy-MM-dd')
+  const clash =
+    start && end ? overlappingBlockout(blockouts ?? [], targetId, start, end) : undefined
+  // A double click's second press comes before `isPending` turns the button off.
+  const saving = useRef(false)
+
+  // Dates left from a cancelled one would be out of sight, and stretched by the
+  // next tap.
+  function close() {
+    onOpenChange(false)
+    setRange(undefined)
+    setReason('')
+  }
+
   async function save() {
-    if (!range?.from) return
+    if (!start || !end || clash || saving.current) return
+    saving.current = true
     try {
       await createBlockout.mutateAsync({
         person_id: targetId,
-        start_date: format(range.from, 'yyyy-MM-dd'),
-        end_date: format(range.to ?? range.from, 'yyyy-MM-dd'),
+        start_date: start,
+        end_date: end,
         reason: reason.trim() || null,
       })
       toast.success('Blockout added')
-      onOpenChange(false)
-      setRange(undefined)
-      setReason('')
+      close()
     } catch (error) {
       toast.error(error instanceof Error ? error.message : 'Could not save')
+    } finally {
+      saving.current = false
     }
   }
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <Dialog open={open} onOpenChange={(next) => (next ? onOpenChange(true) : close())}>
       <DialogContent className="sm:max-w-fit">
         <DialogHeader>
           <DialogTitle>Add blockout</DialogTitle>
@@ -109,6 +127,12 @@ export function BlockoutDialog({
             disabled={{ before: new Date() }}
             className="rounded-md border"
           />
+          {clash && (
+            <p role="alert" className="text-destructive w-full max-w-72 text-sm">
+              Already blocked out {blockoutDates(clash)}. Choose other dates, or remove
+              that blockout first.
+            </p>
+          )}
           <div className="flex w-full flex-col gap-2">
             <Label htmlFor="bo-reason">Reason (optional)</Label>
             <Input
@@ -120,10 +144,14 @@ export function BlockoutDialog({
           </div>
         </div>
         <DialogFooter>
-          <Button variant="outline" onClick={() => onOpenChange(false)}>
+          <Button variant="outline" onClick={close}>
             Cancel
           </Button>
-          <Button onClick={save} disabled={createBlockout.isPending || !range?.from}>
+          <Button
+            onClick={save}
+            // The list is what an overlap is checked against.
+            disabled={createBlockout.isPending || !range?.from || !!clash || !blockouts}
+          >
             {createBlockout.isPending && <Loader2 className="size-4 animate-spin" />}
             Add blockout
           </Button>

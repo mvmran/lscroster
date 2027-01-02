@@ -101,3 +101,31 @@ Deno.test("onePerInbox: an additional address never costs its owner their own em
   )
   assertEquals(onePerInbox([to(['a@x.test'])], ['A@x.test']), [[]])
 })
+
+Deno.test('resolveRecipient: strict throws when the managing member can’t be read', async () => {
+  const failing = {
+    from: () => ({
+      select: () => ({
+        eq: () => ({
+          maybeSingle: () => Promise.resolve({ data: null, error: { message: 'timeout' } }),
+        }),
+      }),
+    }),
+  } as unknown as SupabaseClient
+  const child: PersonForRouting = {
+    id: 'c',
+    first_name: 'Kim',
+    last_name: 'Lee',
+    email: null,
+    additional_emails: [],
+    managed_by_person_id: 'm',
+  }
+  assertEquals(await resolveRecipient(failing, child), null)
+  let thrown = false
+  try {
+    await resolveRecipient(failing, child, { strict: true })
+  } catch {
+    thrown = true
+  }
+  assert(thrown)
+})

@@ -1,3 +1,4 @@
+import { formatPlanDateShort } from '@/features/services/service-utils'
 import { STATUS_SOFT } from '@/lib/status'
 import type { Enums, Tables } from '@/types/database'
 
@@ -93,6 +94,25 @@ export const ASSIGNMENT_STATUS_CLASSES: Record<AssignmentStatus, string> = {
   confirmed: STATUS_SOFT.success,
   declined: STATUS_SOFT.danger,
 }
+
+/** They have been emailed about it, so they are told when they come off (#85). */
+export const wasAsked = (a: { status: AssignmentStatus; notified_at: string | null }) =>
+  a.status === 'confirmed' || (a.status === 'pending' && a.notified_at !== null)
+
+/** A blockout of theirs that shares a day with these dates (ISO, both included). */
+export function overlappingBlockout<
+  T extends { person_id: string; start_date: string; end_date: string },
+>(blockouts: readonly T[], personId: string, start: string, end: string): T | undefined {
+  return blockouts.find(
+    (b) => b.person_id === personId && b.start_date <= end && b.end_date >= start,
+  )
+}
+
+/** "3 Apr", or "3 Apr – 5 Apr". */
+export const blockoutDates = (b: Pick<BlockoutDate, 'start_date' | 'end_date'>) =>
+  b.start_date === b.end_date
+    ? formatPlanDateShort(b.start_date)
+    : `${formatPlanDateShort(b.start_date)} – ${formatPlanDateShort(b.end_date)}`
 
 export function isBlockedOut(
   blockouts: Pick<BlockoutDate, 'person_id' | 'start_date' | 'end_date'>[],

@@ -1,5 +1,4 @@
 import { Sparkles } from 'lucide-react'
-import { toast } from 'sonner'
 import { Badge } from '@/components/ui/badge'
 import {
   Dialog,
@@ -14,21 +13,17 @@ import {
   type Position,
   type Team,
 } from '@/features/scheduling/scheduling-utils'
-import { useReplaceAssignment } from '@/features/scheduling/use-assignments'
+import type { AssignmentWithPerson } from '@/features/scheduling/use-assignments'
 import { useAutoScheduler } from '@/features/scheduling/use-auto-scheduler'
+import { useRemoveAssignments } from '@/features/scheduling/use-remove-assignments'
+import { fullName } from '@/features/people/person-utils'
 import type { PlanWithType } from '@/features/services/use-plans'
 
 export interface ReplaceTarget {
-  assignmentId: string
-  personId: string
-  personName: string
+  /** Who is being replaced. One who declined is shown with their reason. */
+  assignment: AssignmentWithPerson
   team: Team
   position: Position
-  /** True when the person declined — shows the reason + frames it as re-suggest. */
-  declined?: boolean
-  declineReason?: string | null
-  /** The replaced person was already emailed — notify them on removal (#85). */
-  wasNotified?: boolean
 }
 
 /**
@@ -48,36 +43,16 @@ export function ReplaceDialog({
   onClose: () => void
 }) {
   const engine = useAutoScheduler(plan)
-  const replace = useReplaceAssignment(plan.id)
+  const { replaceOne, replacing } = useRemoveAssignments(plan)
 
-  const ranked = target ? engine.rank(target.position.id, [target.personId]) : []
+  const ranked = target
+    ? engine.rank(target.position.id, [target.assignment.person_id])
+    : []
+  const declined = target?.assignment.status === 'declined'
 
-  function pick(personId: string) {
+  function pick(person: { id: string; name: string }) {
     if (!target) return
-    replace.mutate(
-      {
-        oldAssignmentId: target.assignmentId,
-        values: {
-          person_id: personId,
-          team_id: target.team.id,
-          position_id: target.position.id,
-        },
-        // A declined person isn't notified; a pending person who was already
-        // emailed is told they're no longer needed (issue #85).
-        notifyOld: !target.declined && target.wasNotified,
-      },
-      {
-        onSuccess: () => {
-          toast.success(
-            target.wasNotified && !target.declined
-              ? 'Replacement scheduled — previous person notified'
-              : 'Replacement scheduled — send them the request',
-          )
-          onClose()
-        },
-        onError: (e) => toast.error(e.message),
-      },
-    )
+    replaceOne(target.assignment, person, target.position.name, onClose)
   }
 
   return (
@@ -85,17 +60,19 @@ export function ReplaceDialog({
       <DialogContent className="flex max-h-[80svh] flex-col sm:max-w-md">
         <DialogHeader>
           <DialogTitle>
-            {target?.declined ? 'Find a replacement' : 'Replace person'}
+            {declined ? 'Find a replacement' : 'Replace person'}
           </DialogTitle>
           <DialogDescription>
             {target ? (
               <>
                 {target.position.name} · {target.team.name}
-                {target.declined && (
+                {declined && (
                   <>
                     {' — '}
-                    {target.personName} declined
-                    {target.declineReason ? ` (“${target.declineReason}”)` : ''}
+                    {fullName(target.assignment.people)} declined
+                    {target.assignment.decline_reason
+                      ? ` (“${target.assignment.decline_reason}”)`
+                      : ''}
                   </>
                 )}
               </>
@@ -119,8 +96,8 @@ export function ReplaceDialog({
                 <li key={c.personId}>
                   <button
                     type="button"
-                    disabled={replace.isPending}
-                    onClick={() => pick(c.personId)}
+                    disabled={replacing}
+                    onClick={() => pick({ id: c.personId, name: c.personName })}
                     className="hover:bg-accent flex w-full items-start gap-2 rounded-md px-2 py-2 text-left disabled:opacity-50"
                   >
                     <div className="min-w-0 flex-1">

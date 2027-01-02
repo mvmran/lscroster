@@ -216,10 +216,20 @@ Deno.serve(async (req) => {
   await Promise.all(
     outbound.map(async (o, idx) => {
       if (results[idx].sent) return
-      const { error } = await admin
+      const { data, error } = await admin
         .from('plan_assignments')
         .update(o.restore)
         .eq('id', o.assignmentId)
+        .select('id')
+      // Taken off the plan while it was going: the copy Undo puts back is in
+      // assignment_removals.
+      if (data?.length === 0) {
+        const { error: removedError } = await admin.rpc('correct_removed_assignment', {
+          p_id: o.assignmentId,
+          p_values: o.restore,
+        })
+        if (removedError) console.error('Removed assignment not corrected:', removedError)
+      }
       if (error) console.error('Token restore failed:', error)
     }),
   )

@@ -10,6 +10,9 @@
 // `{ force, only }` body lets an admin trigger one job on
 // demand (issue #117 "send now"), bypassing the hour gate. Every scheduled
 // pass also prunes the projection API's request log (0072).
+//
+// `{ only: 'removals' }` is the every-minute job's call for cancellation emails
+// whose Undo message has closed (_shared/removals.ts); nothing else runs then.
 
 import { serviceClient } from '../_shared/auth.ts'
 import { jsonResponse } from '../_shared/cors.ts'
@@ -27,6 +30,7 @@ import {
   schedulingReminderEmail,
   schedulingRequestEmail,
 } from '../_shared/email-templates/scheduling.ts'
+import { sendRemovals } from '../_shared/removals.ts'
 import { sendEmailBatch } from '../_shared/resend.ts'
 import { runRosterStatus } from '../_shared/roster-status.ts'
 import {
@@ -48,7 +52,7 @@ const DEFAULT_NUDGE_HOUR = 9
 const DEFAULT_REMINDER_HOUR = 9
 const DEFAULT_ROSTER_STATUS_HOUR = 20
 
-type JobName = 'nudge' | 'reminder' | 'roster-status'
+type JobName = 'nudge' | 'reminder' | 'roster-status' | 'removals'
 
 interface ReminderRow {
   id: string
@@ -95,6 +99,15 @@ Deno.serve(async (req) => {
   }
 
   const admin = serviceClient()
+  if (body.only === 'removals') {
+    try {
+      return jsonResponse({ ok: true, ...(await sendRemovals(admin, null)) })
+    } catch (e) {
+      console.error('reminders: removals failed:', e)
+      return jsonResponse({ error: 'Removals failed' }, 500)
+    }
+  }
+
   const { data: church } = await admin
     .from('church_settings')
     .select(
@@ -172,10 +185,20 @@ Deno.serve(async (req) => {
     await Promise.all(
       outbound.map(async (o, idx) => {
         if (results[idx].sent) return
-        const { error } = await admin
+        const { data, error } = await admin
           .from('plan_assignments')
           .update(o.restore)
           .eq('id', o.assignmentId)
+          .select('id')
+        // Taken off the plan while it was going: the copy Undo puts back is in
+        // assignment_removals.
+        if (data?.length === 0) {
+          const { error: removedError } = await admin.rpc('correct_removed_assignment', {
+            p_id: o.assignmentId,
+            p_values: o.restore,
+          })
+          if (removedError) console.error('Removed assignment not corrected:', removedError)
+        }
         if (error) console.error('Restore after failed send failed:', error)
       }),
     )
